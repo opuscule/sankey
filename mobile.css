@@ -1258,10 +1258,10 @@ html {
 /* --- Methodology / legal (free-scrolling, last on the page) ------------- */
 
 .m-methodology {
-	/* Same light panel as desktop's .methodology-layout, whose dark text and
-	   link colours the methodology copy is styled for. */
-	background: var(--color-fuel);
-	color: var(--color-dark);
+	/* Same panel as desktop's .methodology-layout; the white text and link
+	   overrides live with it in styles.css. */
+	background: var(--color-emissions);
+	color: var(--color-white);
 	box-sizing: border-box;
 	min-height: 100dvh;
 	padding: calc(var(--m-bar-h) + 28px) var(--m-gutter) 48px;
