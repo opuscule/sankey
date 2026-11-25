@@ -589,16 +589,6 @@
 				}
 			}
 
-			/* Shared secondary intro line, used by the portfolio and impacts
-			   scrubbed intros. */
-			.portfolio-intro__line--2,
-			.impacts-intro__line--2 {
-				font-size: clamp(1.7rem, 2.5vw, 2.5rem);
-				font-weight: 400;
-				line-height: 1.15;
-				max-width: var(--max-copy-width);
-				text-wrap: pretty;
-			}
 
 			.sankey-node-panel {
 				align-self: center;
@@ -821,9 +811,9 @@
 				padding: 0;
 			}
 
-			/* 468vh = 388vh scrubbed fade sequence + 80vh pinned viewport. */
+			/* 340vh = 260vh scrubbed fade sequence + 80vh pinned viewport. */
 			.portfolio-intro {
-				min-height: 468vh;
+				min-height: 340vh;
 			}
 
 			.portfolio-intro__pin {
@@ -1925,9 +1915,9 @@
 				stroke-width: 1;
 			}
 
-			/* 468vh = 388vh scrubbed fade sequence + 80vh pinned viewport. */
+			/* 340vh = 260vh scrubbed fade sequence + 80vh pinned viewport. */
 			.impacts-intro {
-				min-height: 468vh;
+				min-height: 340vh;
 			}
 
 			.impacts-intro__pin {
@@ -2553,6 +2543,16 @@
 				font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
 				font-size: 11px;
 				pointer-events: none;
+			}
+
+			/* Once the narrative chart is interactive, the label is part of the
+			   node's click target (the handler sits on g.sankey-node). bounding-box
+			   also covers the gaps between wrapped lines; browsers without it fall
+			   back to the glyphs themselves. */
+			#sankey-chart.is-interactive .sankey-node text {
+				cursor: pointer;
+				pointer-events: visiblePainted;
+				pointer-events: bounding-box;
 			}
 
 			/* Scene 9 ("...sum to global emissions"): a "54 Gt" reference caliper

@@ -1113,10 +1113,10 @@
 		// Target the exact ScrollTrigger trigger element for each intro (see
 		// setupPortfolioIntroScroll/setupImpactsIntroScroll) so `progress` here
 		// lines up with the same progress value drawPortfolioIntro/drawImpactsIntro
-		// consume. 140/388 sits mid-plateau of PI_LINE1_IN..PI_LINE1_OUT (and the
-		// matching II_ window), i.e. where __line--1 is fully faded in.
-		"#tif-tigf-portfolio": { selector: "#tif-tigf-portfolio", progress: 140 / 388 },
-		"#technology-impacts": { selector: ".impacts-intro", progress: 140 / 388 },
+		// consume. 150/260 sits mid-hold between PI_LINE1_IN and PI_ALL_OUT (and
+		// the matching II_ windows), i.e. where __line--1 is fully faded in.
+		"#tif-tigf-portfolio": { selector: "#tif-tigf-portfolio", progress: 150 / 260 },
+		"#technology-impacts": { selector: ".impacts-intro", progress: 150 / 260 },
 		// The headline itself is inside a fixed pin (see .pins-fixed in styles.css),
 		// so its getDocumentY is meaningless -- aim at the runway instead and land
 		// mid-hold, with the fuel field and headline fully on.
@@ -3449,7 +3449,8 @@
 		return `${formatAvoidedMtText(gtValue * 1000)} Mt`;
 	}
 
-	function formatImpactsAmountHtml(amountText) {
+	// The card sentence drops the "(X Gt CO2e)" parenthetical; the walk beat keeps it.
+	function formatImpactsAmountHtml(amountText, { gtParenthetical: showGt = true } = {}) {
 		const match = /^(-?[\d.]+)\s*(Gt|Mt)$/i.exec(String(amountText).trim());
 		if (!match) {
 			return `<strong class="impacts-company-card__sentence-accent">${amountText}</strong>`;
@@ -3463,7 +3464,7 @@
 			const mtText = formatAvoidedMtText(gtValue * 1000);
 			const gtText = d3.format(".2f")(gtValue);
 			// Below 0.005 Gt the parenthetical would just read "(0.00 Gt CO2e)".
-			const gtParenthetical = parseFloat(gtText) !== 0 ? ` (${gtText} Gt CO2e)` : "";
+			const gtParenthetical = showGt && parseFloat(gtText) !== 0 ? ` (${gtText} Gt CO2e)` : "";
 			return (
 				`<strong class="impacts-company-card__sentence-accent">${mtText} Mt</strong> ` +
 				`CO2e${gtParenthetical}`
@@ -3477,7 +3478,7 @@
 	function impactsSentenceHtml(technologyLabel, amountText) {
 		return siteCopy("impacts.cardSentence", {
 			technology: technologyLabel,
-			amount: formatImpactsAmountHtml(amountText)
+			amount: formatImpactsAmountHtml(amountText, { gtParenthetical: false })
 		});
 	}
 
@@ -4196,19 +4197,14 @@
 		setupHeroCopyIntroScroll();
 	}
 
-	// Bg fade + two crossfading lines, locked .impacts-intro (mirrors the
-	// portfolio/timeline intros: 388vh scrub range + 80vh pinned viewport,
-	// sequential bg-in 72vh, line1-in 48vh, hold 40vh, line1-out 40vh,
-	// line2-in 48vh, hold 60vh, line2+bg fade-out together over the final 80vh).
-	// Gap between the pin finishing its fade-in and line-1 starting to appear
-	// (the leading "bg-in" span below) felt too long; cut it 25% (96vh -> 72vh)
-	// and shift every later boundary left by the same 24vh so the rest of the
-	// sequence's durations are untouched (see the matching 468vh CSS min-height).
-	const II_TOTAL_VH = 388;
+	// Bg fade + one line, locked .impacts-intro (mirrors the portfolio intro:
+	// 260vh scrub range + 80vh pinned viewport, sequential bg-in 72vh,
+	// line1-in 48vh, hold 60vh, line1+bg fade-out together over the final 80vh;
+	// see the matching 340vh CSS min-height). The second line was cut; line 1
+	// took over its hold and exit fade.
+	const II_TOTAL_VH = 260;
 	const II_LINE1_IN = [72 / II_TOTAL_VH, 120 / II_TOTAL_VH];
-	const II_LINE1_OUT = [160 / II_TOTAL_VH, 200 / II_TOTAL_VH];
-	const II_LINE2_IN = [200 / II_TOTAL_VH, 248 / II_TOTAL_VH];
-	const II_ALL_OUT = [308 / II_TOTAL_VH, 1];
+	const II_ALL_OUT = [180 / II_TOTAL_VH, 1];
 
 	function drawImpactsIntro(progress, slideT) {
 		state.impactsIntroProgress = progress;
@@ -4224,13 +4220,7 @@
 		const pinFadeT = clamp01(slideT / 0.8);
 		setPinOpacity(state.impactsIntroPinEl, pinFadeT * (1 - allOut));
 		if (state.impactsIntroLine1El) {
-			const inAmt = windowProgress(progress, II_LINE1_IN);
-			const outAmt = windowProgress(progress, II_LINE1_OUT);
-			state.impactsIntroLine1El.style.opacity = String(inAmt * (1 - outAmt));
-		}
-		if (state.impactsIntroLine2El) {
-			const inAmt = windowProgress(progress, II_LINE2_IN);
-			state.impactsIntroLine2El.style.opacity = String(inAmt);
+			state.impactsIntroLine1El.style.opacity = String(windowProgress(progress, II_LINE1_IN));
 		}
 	}
 
@@ -4268,7 +4258,6 @@
 		}
 		state.impactsIntroPinEl = document.querySelector(".impacts-intro .impacts-intro__pin");
 		state.impactsIntroLine1El = document.querySelector(".impacts-intro .impacts-intro__line--1");
-		state.impactsIntroLine2El = document.querySelector(".impacts-intro .impacts-intro__line--2");
 		setupImpactsIntroScroll();
 	}
 
@@ -7577,19 +7566,15 @@
 		}
 	}
 
-	// --- Portfolio intro (bg fade + two crossfading lines, locked #tif-tigf-portfolio) --
-	// Sequential windows, fractions of a 388vh scroll range (+80vh pinned viewport):
-	// bg fade-in 72vh, line-1 in 48vh, hold 40vh, line-1 out 40vh, line-2 in 48vh,
-	// hold 60vh, then line-2 + bg fade out together over the final 80vh.
-	// Gap between the pin finishing its fade-in and line-1 starting to appear
-	// (the leading "bg-in" span below) felt too long; cut it 25% (96vh -> 72vh)
-	// and shift every later boundary left by the same 24vh so the rest of the
-	// sequence's durations are untouched (see the matching 468vh CSS min-height).
-	const PI_TOTAL_VH = 388;
+	// --- Portfolio intro (bg fade + one line, locked #tif-tigf-portfolio) --
+	// Sequential windows, fractions of a 260vh scroll range (+80vh pinned viewport):
+	// bg fade-in 72vh, line-1 in 48vh, hold 60vh, then line-1 + bg fade out
+	// together over the final 80vh (see the matching 340vh CSS min-height).
+	// There used to be a second line here; when it was cut, line 1 took over
+	// its hold and exit fade.
+	const PI_TOTAL_VH = 260;
 	const PI_LINE1_IN = [72 / PI_TOTAL_VH, 120 / PI_TOTAL_VH];
-	const PI_LINE1_OUT = [160 / PI_TOTAL_VH, 200 / PI_TOTAL_VH];
-	const PI_LINE2_IN = [200 / PI_TOTAL_VH, 248 / PI_TOTAL_VH];
-	const PI_ALL_OUT = [308 / PI_TOTAL_VH, 1];
+	const PI_ALL_OUT = [180 / PI_TOTAL_VH, 1];
 
 	function drawPortfolioIntro(progress, slideT) {
 		state.portfolioIntroProgress = progress;
@@ -7605,13 +7590,7 @@
 		const pinFadeT = clamp01(slideT / 0.8);
 		setPinOpacity(state.portfolioIntroPinEl, pinFadeT * (1 - allOut));
 		if (state.portfolioIntroLine1El) {
-			const inAmt = windowProgress(progress, PI_LINE1_IN);
-			const outAmt = windowProgress(progress, PI_LINE1_OUT);
-			state.portfolioIntroLine1El.style.opacity = String(inAmt * (1 - outAmt));
-		}
-		if (state.portfolioIntroLine2El) {
-			const inAmt = windowProgress(progress, PI_LINE2_IN);
-			state.portfolioIntroLine2El.style.opacity = String(inAmt);
+			state.portfolioIntroLine1El.style.opacity = String(windowProgress(progress, PI_LINE1_IN));
 		}
 	}
 
@@ -7649,7 +7628,6 @@
 		}
 		state.portfolioIntroPinEl = document.querySelector("#tif-tigf-portfolio .portfolio-intro__pin");
 		state.portfolioIntroLine1El = document.querySelector("#tif-tigf-portfolio .portfolio-intro__line--1");
-		state.portfolioIntroLine2El = document.querySelector("#tif-tigf-portfolio .portfolio-intro__line--2");
 		setupPortfolioIntroScroll();
 	}
 
