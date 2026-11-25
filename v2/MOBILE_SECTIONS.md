@@ -4,6 +4,11 @@ Full-screen, swipe-driven sections for the mobile view: any mix of **`.outer-swi
 **`.split-section`** blocks, in any order, with ordinary scrolling content (e.g. the
 conclusion/legal block) allowed between or after them.
 
+**In `v2/` the "mobile" view runs at every width (2026-11-25).** Desktop gets the same
+carousel, laid out for wide screens. The old scroll-scrubbed desktop build is still in the file
+and loads only with `?view=desktop` (and only above 900px); it is kept for comparison and will be
+deleted later. See "Wide screens" below.
+
 Proven out in [`mobile-ui/index.html`](mobile-ui/index.html), which now runs on the packaged files
 below and serves as the working reference. This fits Phase 3 of
 [`MOBILE_OVERHAUL.md`](MOBILE_OVERHAUL.md); read that first. Its decisions still hold: one DOM,
@@ -37,7 +42,16 @@ What the script also handles:
 
 - **Trackpad momentum.** A macOS flick sends scroll events for 1–2s after the fingers lift. After
   every slide change or page move, scroll input is ignored until it has been quiet for 150ms, so
-  one flick moves one step.
+  one flick moves one step. After a slide change the lock also lasts at least one slide transition.
+  A page move doesn't add that minimum, because the move already took that long; with it, a
+  mouse-wheel notch shortly after a page move was swallowed.
+- **Keyboard.** Arrow Up/Down, Page Up/Down and Space / Shift+Space step one slide, handing off
+  to the neighbouring section at an edge, like a wheel flick. Home resets every section to its first
+  slide and jumps to the top; End jumps to the bottom. In free content the keys scroll natively.
+  Keys are ignored while locked, in form fields, and (Space only) on a focused button or link.
+- **Mouse.** With a fine pointer, Swiper's `simulateTouch` is off, so click-dragging doesn't
+  swipe. It would otherwise fight text selection, chart clicks and drawer scrolling. Real touch
+  still swipes.
 - **Free-scrolling content.** Outside the sections, the page scrolls natively. When a section
   comes into view in the direction you're scrolling, the page lands on it.
 - **Touch fling momentum.** A smooth `scrollTo` doesn't cancel a finger fling (seen in Chrome), so
@@ -66,13 +80,13 @@ swiper-bundle.min.css (11.2.10) → mobile-sections.css → mobile.css      (aft
 swiper-bundle.min.js  (11.2.10) → mobile-sections.js  → mobile.js
 ```
 
-Desktop never downloads Swiper. `mobile-sections.js` only defines `MobileSections`; nothing runs
-until `init()` is called.
+Only the `?view=desktop` comparison build skips Swiper. `mobile-sections.js` only defines
+`MobileSections`; nothing runs until `init()` is called.
 
 ### 2. Initialise from `loadAndRender()`
 
-**Only call `init()` in the mobile view.** It installs a window-level wheel listener that would
-take over desktop scrolling. `loadAndRender()` in `main.js` loads the data, then on mobile awaits
+**Only call `init()` in the mobile view** (now every width, except `?view=desktop`). It installs
+window-level wheel and keydown listeners that would take over the old desktop build's scrolling. `loadAndRender()` in `main.js` loads the data, then on mobile awaits
 `window.mobileDepsReady` and calls `MobileSite.init(ctx)` instead of building any desktop section.
 `mobile.js` calls `MobileSections.init()`.
 
@@ -227,6 +241,28 @@ locking, and close button behavior; the About toggle stays white regardless of t
   would leave the page between sections.
 
 ---
+
+## Wide screens
+
+On a landscape screen wider than 900px (`(min-width: 901px) and (min-aspect-ratio: 1/1)`, the same
+query in `mobile-sections.css` and `mobile.css`), the following changes. Portrait tablets keep the
+phone layout.
+
+- **Split sections run side by side.** `.split-top` becomes a left column (`--split-left: 58%`,
+  full height) and `.split-slide-content` fills the right column. The swiper stays vertical and
+  still takes input across the whole screen. The left column is roughly phone-shaped, so the
+  compact (`mobile: true`) charts lay out as they do on a phone.
+- **Type scales up** from the phone sizes with `clamp()`. Running text keeps a measure of about
+  34em, and the chapter cards sit in a row.
+- **Explore drawers open as a right-hand panel**, `min(440px, 40%)` wide. The chart stays
+  visible beside it, and locking works as on the phone.
+- **The explore charts show more lenses at once.** `exploreColumns()` in `main.js` fits as many
+  as stay at least 190px wide: 3 on a phone, 5 at 1024px, all 7 from about 1350px. With all 7 on
+  screen the pan arrows hide. Both explore renderers return `lensesOnScreen`, and `setupPan` and
+  the lens-nav frame use it.
+
+Resizing needs no reload. The layout flips with the media query, the charts rebuild (`onResize`
+in `mobile.js`), and the page re-pins to its section.
 
 ## Verification
 

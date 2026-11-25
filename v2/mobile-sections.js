@@ -43,6 +43,20 @@
 	// the viewport top.
 	const REST_TOLERANCE_PX = 2;
 
+	// Primary input is a mouse or trackpad (desktop), not a finger.
+	const FINE_POINTER = matchMedia("(pointer: fine)").matches;
+
+	// Keys that step the page, as in a native scroll: +1 down, -1 up, and
+	// "first" / "last" for Home / End. Space steps up with Shift.
+	const STEP_KEYS = {
+		ArrowDown: 1,
+		PageDown: 1,
+		ArrowUp: -1,
+		PageUp: -1,
+		Home: "first",
+		End: "last",
+	};
+
 	function pageTop(el) {
 		return el.getBoundingClientRect().top + window.scrollY;
 	}
@@ -77,6 +91,10 @@
 				speed: opts.speed,
 				touchReleaseOnEdges: false, // page moves are ours -- see top of file
 				mousewheel: true,
+				// With a mouse, a click-drag would otherwise swipe -- fighting text
+				// selection, chart clicks and drawer scrolling. Wheel and keys move
+				// the slides; real touch input still swipes.
+				simulateTouch: !FINE_POINTER,
 				...(pagination ? { pagination: { el: pagination, clickable: true } } : {}),
 				...opts.swiperOptions,
 			});
@@ -102,9 +120,13 @@
 		let lastWheelTs = -Infinity;
 		let lastWheelDelta = 0;
 
-		function lockWheel() {
+		// minMs: the soonest the lock may lift. A slide change locks for one
+		// slide transition; the end of a page move doesn't need to (the move
+		// itself already took that long), only the quiet gap -- otherwise a
+		// mouse-wheel notch a moment after a page move is swallowed.
+		function lockWheel(minMs = opts.speed) {
 			wheelLocked = true;
-			wheelLockMinUntil = performance.now() + opts.speed;
+			wheelLockMinUntil = performance.now() + minMs;
 		}
 
 		// Call on every wheel event; true = swallow it.
@@ -164,7 +186,7 @@
 			pageScrolling = false;
 			pageScrollTarget = null;
 			clearTimeout(pageScrollFallback);
-			lockWheel(); // swallow momentum left over from the flick that started it
+			lockWheel(0); // swallow momentum left over from the flick that started it
 			// Judged by where we were aiming, not where the page is: if a fling
 			// outlasted the retries, the page still belongs on the target section
 			// and the fling-window re-pin (see "native scrolling") pulls it back.
@@ -258,6 +280,53 @@
 			scrollPageTo(target);
 		}, { capture: true, passive: false });
 
+		// --- keyboard
+		//
+		// Arrow / Page keys and Space step one slide, handing off to the
+		// neighbouring section at a swiper's edge, exactly like a wheel flick.
+		// In free content they're left to scroll natively; the scroll listener
+		// below lands the page on a section that comes into view.
+
+		window.addEventListener("keydown", (e) => {
+			if (locked || e.defaultPrevented || e.altKey || e.ctrlKey || e.metaKey) return;
+			const target = e.target;
+			if (target.closest?.("input, textarea, select, [contenteditable]:not([contenteditable='false'])")) return;
+			let step = STEP_KEYS[e.key];
+			if (e.key === " ") {
+				// Space activates a focused button or link instead.
+				if (target.closest?.("button, a, [role='button']")) return;
+				step = e.shiftKey ? -1 : 1;
+			}
+			if (!step) return;
+
+			if (pageScrolling) return e.preventDefault();
+			if (step === "first" || step === "last") {
+				// A jump, as natively: Home starts the page over, every section
+				// back on its first slide; End goes to the very bottom.
+				e.preventDefault();
+				if (step === "first") {
+					sections.forEach(({ swiper }) => swiper.slideTo(0, 0));
+					scrollPageTo(0, false);
+				} else {
+					scrollPageTo(document.documentElement.scrollHeight - window.innerHeight, false);
+				}
+				return;
+			}
+
+			const i = restingIndex();
+			if (i === -1) return; // free content: native scroll
+			e.preventDefault();
+			const { swiper } = sections[i];
+			if (swiper.animating) return; // a held key: one step per transition
+			const goingDown = step > 0;
+			if (!(goingDown ? swiper.isEnd : swiper.isBeginning)) {
+				goingDown ? swiper.slideNext() : swiper.slidePrev();
+				return;
+			}
+			const handOff = handOffTarget(i, goingDown);
+			if (handOff !== null) scrollPageTo(handOff);
+		});
+
 		// --- touch
 
 		sections.forEach(({ swiper }, i) => {
@@ -274,7 +343,7 @@
 				return t && Number.isFinite(t.clientY) ? { x: t.clientX, y: t.clientY } : null;
 			};
 
-			swiper.on("slideChange", lockWheel);
+			swiper.on("slideChange", () => lockWheel());
 			swiper.on("touchStart", (s, e) => {
 				edgeAtTouchStart = { isBeginning: s.isBeginning, isEnd: s.isEnd };
 				startPoint = pointOf(e);

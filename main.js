@@ -6835,6 +6835,8 @@
 	const P_LEAD_END = (THEMES_TRAVEL_VH + FINALE_LEAD_FADE_VH) / THEMES_SCROLL_VH;
 	const P_FINALE_END =
 		(THEMES_TRAVEL_VH + FINALE_LEAD_FADE_VH + FINALE_ANIM_VH) / THEMES_SCROLL_VH;
+	// Resting opacity of an unlit themes-chart node; lit nodes ramp to 1.
+	const THEMES_NODE_DIM = 0.25;
 
 	// The layout's fade-in is now driven by slideT (see drawThemes), running
 	// during the section-to-section slide itself so it's already fully
@@ -7198,7 +7200,7 @@
 		});
 
 		if (rendered && rendered.nodeSelection) {
-			rendered.nodeSelection.style("opacity", (d) => 0.05 + 0.95 * (nodeLit.get(d.id) || 0));
+			rendered.nodeSelection.style("opacity", (d) => THEMES_NODE_DIM + (1 - THEMES_NODE_DIM) * (nodeLit.get(d.id) || 0));
 		}
 	}
 
@@ -7436,7 +7438,7 @@
 				return lit;
 			};
 			rendered.nodeSelection
-				.style("opacity", (d) => rendered.mobile ? 1 : 0.05 + 0.95 * nodeLit(d))
+				.style("opacity", (d) => rendered.mobile ? 1 : THEMES_NODE_DIM + (1 - THEMES_NODE_DIM) * nodeLit(d))
 				.classed("is-selected", (d) => {
 					const mains = chains.mainNodeIndices.get(d.id);
 					return mains ? mains.some((oi) => litByIndex[oi] > 0.45) : false;
@@ -7498,7 +7500,7 @@
 		const chains = buildFinaleChains();
 		if (state.themesRendered && state.themesRendered.nodeSelection) {
 			state.themesRendered.nodeSelection
-				.style("opacity", (d) => (chains.nodeOwners.has(d.id) ? 1 : 0.05))
+				.style("opacity", (d) => (chains.nodeOwners.has(d.id) ? 1 : THEMES_NODE_DIM))
 				.classed("is-selected", (d) => chains.mainNodeIndices.has(d.id));
 		}
 		if (state.themesRendered && state.themesRendered.linkSelection) {

@@ -236,38 +236,43 @@
 
 	// --- Explore mode (pages 15-21, 38-41)
 	//
-	// A Sankey wider than the screen: three lenses at a time, panned by
+	// A Sankey wider than the screen: three lenses at a time on a phone (more
+	// on a wide screen -- the chart says how many: lensesOnScreen), panned by
 	// swiping sideways or with the lens navigator above it. "node list" /
 	// "company list", "details" and "about" open drawers, and while one is
 	// open the page can't be swiped.
 
 	const LENS_COUNT = 7;
-	const LENSES_ON_SCREEN = 3;
-	const LAST_WINDOW = LENS_COUNT - LENSES_ON_SCREEN;
 
 	// The pan and the lens navigator. `getChart()` is the chart on screen now
-	// (both explorers rebuild theirs): { width, columnGap, stages }.
+	// (both explorers rebuild theirs): { width, columnGap, lensesOnScreen, stages }.
 	function setupPan(root, getChart) {
 		const svg = root.querySelector("[data-m-explore-chart]");
 		const viewport = svg.parentElement;
-		let windowStart = 0; // first of the three lenses on screen
+		let windowStart = 0; // first of the lenses on screen
+
+		const onScreen = () => getChart().lensesOnScreen || 3;
+		const lastWindow = () => LENS_COUNT - onScreen();
 
 		function apply(animate) {
 			const chart = getChart();
+			// A rebuild at another width can show more lenses at once.
+			windowStart = Math.min(windowStart, lastWindow());
 			const maxOffset = Math.max(0, chart.width - viewport.clientWidth);
 			const offset = Math.min(windowStart * chart.columnGap, maxOffset);
 			svg.style.transition = animate && !reduceMotion ? "" : "none";
 			svg.style.transform = `translateX(${-offset}px)`;
 			nav.root.style.setProperty("--m-window", String(windowStart));
 			nav.prev.hidden = windowStart === 0;
-			nav.next.hidden = windowStart === LAST_WINDOW;
+			nav.next.hidden = windowStart === lastWindow();
+			nav.root.style.setProperty("--m-lenses-on-screen", String(onScreen()));
 			nav.lenses.forEach((lens, i) => {
-				lens.classList.toggle("is-on-screen", i >= windowStart && i < windowStart + LENSES_ON_SCREEN);
+				lens.classList.toggle("is-on-screen", i >= windowStart && i < windowStart + onScreen());
 			});
 		}
 
 		function setWindow(start, animate = true) {
-			const next = Math.max(0, Math.min(LAST_WINDOW, start));
+			const next = Math.max(0, Math.min(lastWindow(), start));
 			if (next !== windowStart) {
 				windowStart = next;
 				apply(animate);
@@ -292,8 +297,8 @@
 					const i = entry.stage - 1;
 					if (i < windowStart) {
 						setWindow(i);
-					} else if (i >= windowStart + LENSES_ON_SCREEN) {
-						setWindow(i - LENSES_ON_SCREEN + 1);
+					} else if (i >= windowStart + onScreen()) {
+						setWindow(i - onScreen() + 1);
 					}
 				});
 				track.append(lens);

@@ -29,14 +29,17 @@
 
 		<link rel="stylesheet" href="styles.css" />
 
-		<!-- View is decided once, here, before anything renders: a pinned scroll
-			 narrative can't live-swap layouts, so view.js reloads the page if the
-			 breakpoint is crossed. 900/901 matches styles.css and main.js.
-			 Mobile-only dependencies (Swiper, mobile-sections, mobile) load only in the
-			 mobile view; main.js awaits window.mobileDepsReady before using them. -->
+		<!-- View is decided once, here, before anything renders. The carousel
+			 ("mobile" view: Swiper, mobile-sections, mobile) runs at every width;
+			 mobile.css lays it out for wide screens too. ?view=desktop still loads
+			 the old scroll-scrubbed desktop build for comparison -- a pinned
+			 narrative can't live-swap layouts, so view.js reloads that one if the
+			 900px breakpoint is crossed. main.js awaits window.mobileDepsReady
+			 before using the carousel dependencies. -->
 		<script>
 			(function () {
-				const view = matchMedia("(max-width: 900px)").matches ? "mobile" : "desktop";
+				const forceDesktop = new URLSearchParams(location.search).get("view") === "desktop";
+				const view = forceDesktop && !matchMedia("(max-width: 900px)").matches ? "desktop" : "mobile";
 				document.documentElement.dataset.view = view;
 				if (view !== "mobile") {
 					return;

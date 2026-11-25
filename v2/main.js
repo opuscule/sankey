@@ -6422,14 +6422,27 @@
 	// lenses fit across it and mobile.js pans between them. Tapping a node or
 	// its label toggles the same full-chain isolation as desktop and reports
 	// the selection through onSelect (null when cleared).
+	// The explore charts show as many lenses side by side as fit at a
+	// readable column width: three on a phone (the rest are panned to), up to
+	// all seven on a wide screen. Stage 7's labels sit left of its nodes, so
+	// with all seven on screen the chart ends at the last node.
+	const EXPLORE_MIN_COLUMN_W = 190;
+	function exploreColumns(viewW, padX, nodeW) {
+		const lensesOnScreen = Math.max(3, Math.min(7, Math.floor((viewW - padX) / EXPLORE_MIN_COLUMN_W)));
+		const columnGap = lensesOnScreen >= 7
+			? Math.floor((viewW - 2 * padX - nodeW) / 6)
+			: Math.round((viewW - padX) / (lensesOnScreen + 0.1));
+		return { lensesOnScreen, columnGap };
+	}
+
 	function renderExploreChart(svgEl, { onSelect } = {}) {
 		const frame = svgEl.parentElement.getBoundingClientRect();
 		const viewW = Math.max(280, Math.floor(frame.width));
 		const height = Math.max(360, Math.floor(frame.height));
 		const nodeW = 14;
 		const padX = 16;
-		// Three columns per screen, the third one's labels running off its edge.
-		const columnGap = Math.round((viewW - padX) / 3.1);
+		// Below seven on screen, the last visible column's labels run off its edge.
+		const { lensesOnScreen, columnGap } = exploreColumns(viewW, padX, nodeW);
 		const labelW = columnGap - 32;
 		const top = 30;
 		const bottom = height - 6;
@@ -6581,6 +6594,7 @@
 		return {
 			width,
 			columnGap,
+			lensesOnScreen,
 			select,
 			selectedId: () => selectedId,
 			// Per stage, its nodes top to bottom: the node list drawer's contents.
@@ -6613,7 +6627,7 @@
 		const nodeW = 14;
 		const padX = 16;
 		// Same columns as renderExploreChart, so the lens navigator pans both alike.
-		const columnGap = Math.round((viewW - padX) / 3.1);
+		const { lensesOnScreen, columnGap } = exploreColumns(viewW, padX, nodeW);
 		const labelW = columnGap - 32;
 		const top = 30;
 		const bottom = height - 6;
@@ -6803,6 +6817,7 @@
 		return {
 			width,
 			columnGap,
+			lensesOnScreen,
 			// The lens navigator's swatches.
 			stages: Object.keys(STAGE_META).map((key) => ({
 				stage: Number(key),

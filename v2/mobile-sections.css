@@ -101,6 +101,36 @@
 	display: block;
 }
 
+/* Wide, landscape screens: the split runs side by side instead -- the fixed
+   part becomes a left column (--split-left wide, full height) and each
+   slide's content fills the column to its right. The swiper stays vertical
+   and still covers the whole screen. Same query as mobile.css's wide block. */
+@media (min-width: 901px) and (min-aspect-ratio: 1/1) {
+	.split-section {
+		--split-left: 58%;
+	}
+
+	.split-top {
+		height: 100%;
+		right: auto;
+		width: var(--split-left);
+	}
+
+	.split-slide-spacer {
+		display: none;
+	}
+
+	.split-slide-content {
+		height: 100%;
+		margin-left: var(--split-left);
+		width: calc(100% - var(--split-left));
+	}
+
+	.split-pagination {
+		top: 50%;
+	}
+}
+
 /* MobileSections setLocked(true): an overlay owns input, the page holds still. */
 html.sections-locked {
 	overflow: hidden;

@@ -674,7 +674,7 @@ html {
 	opacity: 0.95;
 }
 
-/* --- Lens navigator: seven swatches, a frame around the three on screen -- */
+/* --- Lens navigator: seven swatches, a frame around the ones on screen --- */
 
 .m-lensnav {
 	--lens: 18px;
@@ -714,7 +714,7 @@ html {
 	position: absolute;
 	top: -5px;
 	transition: left 0.45s cubic-bezier(0.33, 0, 0.2, 1);
-	width: calc(3 * var(--lens) + 2 * var(--lens-gap) + 8px);
+	width: calc(var(--m-lenses-on-screen, 3) * (var(--lens) + var(--lens-gap)) - var(--lens-gap) + 8px);
 }
 
 .m-lensnav__arrow {
@@ -1304,4 +1304,188 @@ html {
 	.m-explore__value { padding-block: 13px; }
 	.m-explore__toggle { padding-block: 11px; }
 	.m-nodelist__head { padding-block: 1.6px; }
+}
+
+/* --- Wide screens --------------------------------------------------------
+   The carousel runs at every width. On a landscape screen wider than the old
+   900px breakpoint, split screens run side by side (mobile-sections.css),
+   type scales up from the phone sizes, text keeps a readable measure and
+   the explore drawers open as a side panel. Portrait tablets keep the phone
+   layout. Same query as mobile-sections.css. */
+
+@media (min-width: 901px) and (min-aspect-ratio: 1/1) {
+	:root {
+		--m-gutter: clamp(26px, 4vw, 80px);
+		/* Longest comfortable line for the carousel's running text. */
+		--m-measure: 34em;
+	}
+
+	/* Type: phone sizes are the floor; ~1440px wide is the design width. */
+	.m-text { font-size: clamp(19px, 1.5vw, 26px); }
+	.m-text--lead { font-size: clamp(30px, 2.7vw, 46px); }
+	.m-text--dense { font-size: clamp(16px, 1.25vw, 21px); }
+	.m-text--xl { font-size: clamp(28px, 2.6vw, 46px); }
+	.m-text--about p { font-size: clamp(17px, 1.25vw, 21px); }
+	.m-text--prompt { font-size: clamp(21px, 1.7vw, 30px); }
+
+	/* Full screens: one centred column. */
+	.m-slide:not(.m-slide--explore) {
+		align-items: center;
+	}
+
+	.m-slide > .m-text {
+		max-width: min(var(--m-measure), 100%);
+	}
+
+	.m-slide > .m-text--xl,
+	.m-slide > .m-text--lead {
+		max-width: min(22em, 100%);
+	}
+
+	.m-slide > .m-text--about {
+		max-width: min(46em, 100%);
+	}
+
+	/* Hero: sized by height, so the globe, logo and headline keep the
+	   phone's proportions instead of scaling with the width. */
+	.m-hero__globe {
+		width: min(150vw, 130vh);
+	}
+
+	.m-hero__logo {
+		width: min(46vw, 30vh);
+	}
+
+	/* Chapter cards: one row of three under the intro line. */
+	.m-chapters {
+		display: grid;
+		gap: 0 clamp(20px, 2.5vw, 40px);
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+		max-width: 1200px;
+		width: 100%;
+	}
+
+	.m-chapters > .m-text,
+	.m-chapters__note {
+		grid-column: 1 / -1;
+	}
+
+	.m-chapters > .m-text {
+		font-size: clamp(18px, 1.4vw, 24px);
+		margin-bottom: 36px;
+	}
+
+	.m-chapters__card {
+		margin: 0 0 1.5rem;
+	}
+
+	.m-chapters__card > a {
+		font-size: clamp(20px, 1.5vw, 26px);
+	}
+
+	.m-chapters__card > p {
+		font-size: clamp(14px, 1.05vw, 18px);
+		margin-inline: 0;
+	}
+
+	.m-chapters__note {
+		font-size: clamp(11px, 0.85vw, 14px);
+		margin-top: 16px;
+	}
+
+	/* Split screens: the visual on the left, the text centred in the right
+	   column (the side-by-side geometry is in mobile-sections.css). */
+	.split-section.m-section .split-top {
+		padding: calc(var(--m-bar-h) + 32px) clamp(16px, 2vw, 40px) 32px var(--m-gutter);
+	}
+
+	.split-section.m-section .split-slide-content {
+		align-items: flex-start;
+		justify-content: center;
+		padding: var(--m-bar-h) calc(var(--m-gutter) + 24px) 0 clamp(24px, 3vw, 56px);
+	}
+
+	.split-section.m-section .split-slide-content > * {
+		max-width: min(var(--m-measure), 100%);
+	}
+
+	/* Chapter 2 company lists: the size container is now the left column. */
+	.m-chips {
+		font-size: min(22px, 3.4cqh, 3.2cqw);
+	}
+
+	/* Chapter 3 walk node: a little larger in the bigger column. */
+	.m-walk__bar.impacts-node-visual__bar {
+		height: 160px;
+		max-height: 160px;
+		width: 52px;
+	}
+
+	.m-walk__name { font-size: clamp(16px, 1.3vw, 22px); }
+	.m-walk__pct { font-size: clamp(26px, 2.2vw, 38px); }
+
+	/* Explore: the drawers open as a panel on the right; the chart stays
+	   visible beside it. */
+	.m-drawer {
+		border-left: 1px solid rgb(255 255 255 / 0.25);
+		inset: 0 0 var(--m-toggle-row) auto;
+		width: min(440px, 40%);
+	}
+
+	.m-drawer__body {
+		padding-inline: 28px;
+	}
+
+	/* In a full-height side panel the details read from the top, under the
+	   close button, rather than sitting at the bottom as the phone sheet does. */
+	.m-drawer--details {
+		justify-content: flex-start;
+	}
+
+	.m-drawer--details .m-drawer__body {
+		padding-top: 60px;
+	}
+
+	.m-explore__info,
+	.m-company {
+		padding-inline: var(--m-gutter);
+	}
+
+	/* The right padding clears the Chatbase launcher (fixed, bottom right). */
+	.m-explore__bar {
+		padding-inline: var(--m-gutter) max(var(--m-gutter), 100px);
+	}
+
+	.m-explore__title { font-size: clamp(19px, 1.5vw, 26px); }
+	.m-company__sentence { font-size: clamp(15px, 1.15vw, 19px); max-width: 48em; }
+
+	/* Methodology / legal: a readable column on the full-width panel. */
+	.m-methodology {
+		padding-inline: max(var(--m-gutter), calc((100% - 860px) / 2));
+	}
+
+	.m-methodology .methodology-content {
+		font-size: 16px;
+	}
+
+	/* Mouse affordances. */
+	.m-lensnav__lens,
+	.m-lensnav__arrow,
+	.m-explore__toggle,
+	.m-drawer__close,
+	.m-nodelist__head,
+	.m-nodelist__chip,
+	.m-companylist__chip,
+	.m-tabs__tab,
+	.swiper-pagination-bullet {
+		cursor: pointer;
+	}
+}
+
+/* Keyboard focus is visible everywhere (the carousel is keyboard-driven on
+   desktop). */
+#m-app :focus-visible,
+.bottom-sticky-nav :focus-visible {
+	outline: 2px solid var(--color-white);
+	outline-offset: 2px;
 }

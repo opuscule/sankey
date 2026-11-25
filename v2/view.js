@@ -58,11 +58,15 @@
 		hydrateCopy();
 	});
 
-	// The layouts can't swap live, so crossing the breakpoint reloads. Phone
-	// rotation stays within "mobile"; this is the desktop window-resize case.
-	matchMedia("(max-width: 900px)").addEventListener("change", (event) => {
-		if ((event.matches ? "mobile" : "desktop") !== VIEW) {
-			location.reload();
-		}
-	});
+	// The carousel ("mobile" view) runs at every width and handles resizing
+	// itself. Only the ?view=desktop comparison build can't swap layouts live:
+	// it falls back to the carousel below 900px, so crossing the breakpoint
+	// reloads it.
+	if (new URLSearchParams(location.search).get("view") === "desktop") {
+		matchMedia("(max-width: 900px)").addEventListener("change", (event) => {
+			if ((event.matches ? "mobile" : "desktop") !== VIEW) {
+				location.reload();
+			}
+		});
+	}
 })();
