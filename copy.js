@@ -25,7 +25,7 @@ window.SITE_COPY = {
 	"nav.globalEmissions.blurb": 'Explore how emissions flow through the global economic system.',
 	"nav.portfolio.title": 'TIF &amp; TIGF Portfolios',
 	"nav.portfolio.blurb": 'See where TIF &amp; TIGF portfolio companies are developing solutions across this system.',
-	"nav.technologyImpacts.title": 'Technology Impacts',
+	"nav.technologyImpacts.title": 'TIF &amp; TIGF Technology Impacts',
 	"nav.technologyImpacts.blurb": 'Explore how these solutions could reshape global emissions flows.',
 	"nav.siteTitle": 'Real World Climate Impact At Scale',
 	"nav.conclusion.title": 'Conclusion',
