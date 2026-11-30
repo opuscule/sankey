@@ -1014,10 +1014,11 @@
 	});
 
 	async function loadAndRender() {
-		const [initResponse, baselinesResponse, introAssets] = await Promise.all([
+		const [initResponse, baselinesResponse, introAssetsDesktop, introAssetsMobile] = await Promise.all([
 			fetch(initPath),
 			fetch(baselinesPath),
-			loadIntroAssets(VIEW === "mobile")
+			loadIntroAssets(false),
+			VIEW === "mobile" ? loadIntroAssets(true) : Promise.resolve(null)
 		]);
 
 		if (!initResponse.ok) {
@@ -1032,7 +1033,9 @@
 			baselinesResponse.json()
 		]);
 
-		state.introAssets = introAssets;
+		state.introAssets = introAssetsDesktop;
+		state.introAssetsDesktop = introAssetsDesktop;
+		state.introAssetsMobile = introAssetsMobile;
 		state.initData = initData;
 		state.baselinesData = baselinesData;
 
@@ -1042,25 +1045,27 @@
 		state.portfolioBusinessNodeMap = buildPortfolioBusinessNodeMap(initData);
 
 		// Mobile builds its own carousel (mobile.js) from the same data and
-		// none of the desktop sections below.
+		// none of the desktop sections below. On wide landscape screens the
+		// split-section charts render with desktop layout density & SVGs.
 		if (VIEW === "mobile") {
+			const isCompactLayout = () => !matchMedia("(min-width: 901px) and (min-aspect-ratio: 1/1)").matches;
 			await window.mobileDepsReady;
 			window.MobileSite.init({
 				siteCopy,
 				// Chapter 1's two charts, built (and rebuilt on resize) by mobile.js.
 				chapter1: {
-					narrative: (svgEl) => render({ el: svgEl, mobile: true, idPrefix: "mn-" }),
+					narrative: (svgEl) => render({ el: svgEl, mobile: true, compact: isCompactLayout(), idPrefix: "mn-" }),
 					explore: (svgEl, options) => renderExploreChart(svgEl, options)
 				},
 				// The page-30 finale chart, built (and rebuilt on resize) by mobile.js.
-				portfolioFinale: (svgEl) => renderThemesSankey({ el: svgEl, mobile: true }),
+				portfolioFinale: (svgEl) => renderThemesSankey({ el: svgEl, mobile: true, compact: isCompactLayout() }),
 				themesModel: (state.themesModel = buildThemesModel(initData)),
 				// Chapter 3's two charts. Both carve by avoided.json and
 				// node_details.json, so mobile.js rebuilds them once `ready` resolves.
 				impacts: {
 					ready: Promise.all([ensureAvoidedData(), ensureNodeDetails()]),
 					walkCompany: IMPACTS_WALK_COMPANY,
-					walk: (svgEl) => renderImpactsWalkChart({ el: svgEl, mobile: true }),
+					walk: (svgEl) => renderImpactsWalkChart({ el: svgEl, mobile: true, compact: isCompactLayout() }),
 					explore: (svgEl, options) => renderImpactsExploreChart(svgEl, options)
 				}
 			});
@@ -2894,6 +2899,7 @@
 	// ends, and impactsWalkFacts -- instead of joining the scroll.
 	function renderImpactsWalkChart(opts = {}) {
 		const mobile = Boolean(opts.mobile);
+		const compact = opts.compact ?? mobile;
 		const chartEl = opts.el || impactsChart;
 		if (!chartEl || !state.initData || !state.baselinesData) {
 			return null;
@@ -2915,9 +2921,9 @@
 		const height = mobile ? Math.max(320, Math.floor(bounds.height)) : Math.max(480, Math.floor(bounds.height));
 		const gtScale = createGtScale(height, scenarioRequest.scenarioId);
 		const { scaleFactor } = gtScale;
-		const axisBottom = mobile ? height - 2 : gtScale.axisBottom;
-		const bandTop = mobile ? 2 : gtScale.gtToY(gtScale.layoutGt);
-		const mobileLayout = mobile ? { side: 2, nodeWidth: 12, nodePadding: 3, labels: false } : {};
+		const axisBottom = compact ? height - 2 : gtScale.axisBottom;
+		const bandTop = compact ? 2 : gtScale.gtToY(gtScale.layoutGt);
+		const compactLayout = compact ? { side: 2, nodeWidth: 12, nodePadding: 3, labels: false } : {};
 
 		const layoutGraph = (nodes, links, spread, nodeOrder, targetKy, worldValueById) =>
 			layoutStageGraph(nodes, links, {
@@ -2931,7 +2937,7 @@
 				avoidedMap,
 				targetKy,
 				worldValueById,
-				...mobileLayout
+				...compactLayout
 			});
 
 		// Matches renderImpactsChart: the full graph gets stage-height spreading,
@@ -3190,6 +3196,26 @@
 			rippleOrderById
 		};
 
+		if (!compact) {
+			nodeSelection
+				.append("title")
+				.text((d) => (d.description ? `${d.label}\n${d.description}` : `${d.label}`));
+
+			nodeSelection
+				.append("text")
+				.attr("x", (d) => {
+					const geom = carveNodeOf(d.id);
+					return d.stage !== 7 ? Math.max(1, geom.x1 - geom.x0) + 8 : -8;
+				})
+				.attr("dy", "0.35em")
+				.attr("text-anchor", (d) => (d.stage !== 7 ? "start" : "end"))
+				.text((d) => d.label);
+
+			wrapNodeLabels(nodeSelection.selectAll("text"), computeLabelMaxWidth(carveGraph));
+
+			renderStageHeaders(headersGroup, carveGraph, 24);
+		}
+
 		if (mobile) {
 			return {
 				draw: (p) => drawImpactsWalkChart(p, rendered),
@@ -3197,24 +3223,6 @@
 				facts: impactsWalkFacts(carveGraph)
 			};
 		}
-
-		nodeSelection
-			.append("title")
-			.text((d) => (d.description ? `${d.label}\n${d.description}` : `${d.label}`));
-
-		nodeSelection
-			.append("text")
-			.attr("x", (d) => {
-				const geom = carveNodeOf(d.id);
-				return d.stage !== 7 ? Math.max(1, geom.x1 - geom.x0) + 8 : -8;
-			})
-			.attr("dy", "0.35em")
-			.attr("text-anchor", (d) => (d.stage !== 7 ? "start" : "end"))
-			.text((d) => d.label);
-
-		wrapNodeLabels(nodeSelection.selectAll("text"), computeLabelMaxWidth(carveGraph));
-
-		renderStageHeaders(headersGroup, carveGraph, 24);
 
 		state.impactsWalkRendered = rendered;
 
@@ -5229,6 +5237,7 @@
 	// drive from its own slide changes (mobile.js); nothing there is clickable.
 	function render(opts = {}) {
 		const mobile = Boolean(opts.mobile);
+		const compact = opts.compact ?? mobile;
 		const chartEl = opts.el || chart;
 		// Gradient ids are document-global; a second chart on the page needs its own.
 		const gradientId = (sourceStage, targetStage) =>
@@ -5241,7 +5250,7 @@
 		const bounds = chartEl.getBoundingClientRect();
 		const width = mobile ? Math.max(280, Math.floor(bounds.width)) : Math.max(920, Math.floor(bounds.width));
 		const height = mobile ? Math.max(320, Math.floor(bounds.height)) : Math.max(560, Math.floor(bounds.height));
-		const nodeW = mobile ? 14 : 20;
+		const nodeW = compact ? 14 : 20;
 
 		d3.select(chartEl).selectAll("*").remove();
 
@@ -5256,10 +5265,10 @@
 		};
 
 		// Extra top headroom so the horizontal stage headers fit inside the viewBox.
-		const sankeyExtentTop = mobile ? 30 : 70;
-		const sankeyExtentBottom = mobile ? height - 4 : height - 34;
-		const sankeyExtentLeft = mobile ? 2 : 28;
-		const sankeyExtentRight = mobile ? width - 2 : width - 28;
+		const sankeyExtentTop = compact ? 30 : 70;
+		const sankeyExtentBottom = compact ? height - 4 : height - 34;
+		const sankeyExtentLeft = compact ? 2 : 28;
+		const sankeyExtentRight = compact ? width - 2 : width - 28;
 
 		const computeLayout = (nodePadding) => {
 			const layoutGraph = {
@@ -5374,7 +5383,7 @@
 			return { nodes, links };
 		};
 
-		const expandedGraph = computeLayout(mobile ? 4 : 9);
+		const expandedGraph = computeLayout(compact ? 4 : 9);
 		spreadNodesForLabels(chartEl, expandedGraph, sankeyExtentTop, sankeyExtentBottom);
 		const collapsedGraph = derivePackedLayout(expandedGraph);
 		const detailGraph = computeDetailLayout(expandedGraph);
@@ -5548,17 +5557,18 @@
 		// full-height photo strip covering the inlined .svg title-card art.
 		const introGroup = svg.append("g").attr("class", "sankey-intro");
 		const introCards = [];
+		const introAssets = (compact ? state.introAssetsMobile : state.introAssetsDesktop) || state.introAssets;
 		{
 			const extentW = sankeyExtentRight - sankeyExtentLeft;
-			const groupWidth = extentW * (mobile ? 0.86 : 0.52);
+			const groupWidth = extentW * (compact ? 0.86 : 0.52);
 			const groupLeft = sankeyExtentLeft + (extentW - groupWidth) / 2;
 			const slotGap = groupWidth / 6;
 			// Cards span the chart height on desktop. A phone's slots are too
 			// narrow for that (the art would overlap), so there each card is as
 			// tall as fits 80% of its slot's width, centred vertically.
 			const fullH = sankeyExtentBottom - sankeyExtentTop;
-			const artViewBox = [...(state.introAssets?.values() || [])].find(Boolean)?.viewBox;
-			const extentH = mobile && artViewBox
+			const artViewBox = [...(introAssets?.values() || [])].find(Boolean)?.viewBox;
+			const extentH = compact && artViewBox
 				? Math.min(fullH, (artViewBox.height * slotGap * 0.8) / artViewBox.width)
 				: fullH;
 			const cardTop = sankeyExtentTop + (fullH - extentH) / 2;
@@ -5569,13 +5579,13 @@
 			// gap the design baked in below that word, so shorter words (SECTOR,
 			// FUEL, ...) get taller bars that reach higher, matching the mock-up.
 			const naturalBarHeightByStage = Array.from({ length: 7 }, (_, i) => {
-				const asset = state.introAssets?.get(i + 1) || null;
+				const asset = introAssets?.get(i + 1) || null;
 				if (!asset) {
 					return null;
 				}
 				const assetScale = extentH / asset.viewBox.height;
 				// Some mobile bars extend slightly past their SVG's viewBox.
-				const barHeight = mobile
+				const barHeight = compact
 					? Math.min(asset.bar.height, asset.viewBox.height - asset.bar.y)
 					: asset.bar.height;
 				return barHeight * assetScale;
@@ -5583,7 +5593,7 @@
 
 			for (let stage = 1; stage <= 7; stage += 1) {
 				const meta = STAGE_META[stage];
-				const asset = state.introAssets?.get(stage) || null;
+				const asset = introAssets?.get(stage) || null;
 				const cx = groupLeft + (stage - 1) * slotGap;
 				const scale = extentH / (asset ? asset.viewBox.height : 412);
 				const barW = (asset ? asset.bar.width : 20) * scale;
@@ -5595,10 +5605,10 @@
 				// on top and stays legible instead of being occluded by the bar. Desktop
 				// uses a fixed 27px width; mobile uses the designed band's width.
 				const barH = naturalBarHeightByStage[stage - 1] ?? extentH * 0.3;
-				const stubW = mobile ? (asset?.bar.width ?? 27) * scale : 27;
+				const stubW = compact ? (asset?.bar.width ?? 27) * scale : 27;
 				const barScreen = {
 					x: cx - stubW / 2,
-					y: mobile && asset ? cardTop + asset.bar.y * scale : cardTop + extentH - barH,
+					y: compact && asset ? cardTop + asset.bar.y * scale : cardTop + extentH - barH,
 					w: stubW,
 					h: barH
 				};
@@ -5617,7 +5627,7 @@
 				if (asset && asset.markPaths.length) {
 					const markX = cx - (asset.bar.x + asset.bar.width / 2) * scale;
 					let markParent = card;
-					if (mobile) {
+					if (compact) {
 						// Letterforms can extend past the narrower photo strip.
 						const markClipId = `${opts.idPrefix || ""}intro-mark-clip-${stage}`;
 						markClipRect = defs
@@ -5667,7 +5677,7 @@
 		// Horizontal stage headers over the chart columns (visible from the
 		// packed state onward, per the mock-up).
 		const headerGroup = svg.append("g").attr("class", "sankey-stage-headers");
-		const headerY = sankeyExtentTop - (mobile ? 12 : 26);
+		const headerY = sankeyExtentTop - (compact ? 12 : 26);
 		const headerSelection = renderStageHeaders(headerGroup, expandedGraph, headerY).style("opacity", 0);
 
 		// Column centers in the "detail" (cars-example zoom) layout, for stages
@@ -5686,9 +5696,9 @@
 		const stage1Right = stage1Nodes.length
 			? d3.max(stage1Nodes, (node) => node.x1)
 			: sankeyExtentLeft + 20;
-		// (Mobile: closer in, just clear of the wrapped labels.)
-		const lensAxisX = stage1Right + (mobile ? 118 : 180);
-		const lensTickW = mobile ? 12 : 20;
+		// (Compact/phone: closer in, just clear of the wrapped labels.)
+		const lensAxisX = stage1Right + (compact ? 118 : 180);
+		const lensTickW = compact ? 12 : 20;
 
 		const lensAxisGroup = svg.append("g").attr("class", "lens-focus-axis").style("opacity", 0);
 		lensAxisGroup
@@ -5710,7 +5720,7 @@
 		lensAxisGroup
 			.append("text")
 			.attr("class", "lens-focus-axis__label")
-			.attr("x", lensAxisX + (mobile ? 8 : 12))
+			.attr("x", lensAxisX + (compact ? 8 : 12))
 			.attr("y", (sankeyExtentTop + sankeyExtentBottom) / 2)
 			.attr("dy", "0.35em")
 			.attr("text-anchor", "start")
@@ -6100,7 +6110,7 @@
 			}
 
 			let labelOpacityFn = (d) => stageLabelOpacity[d.stage] ?? 0;
-			if (mobile) {
+			if (compact) {
 				// Seven headers don't fit across a phone: none until the lens
 				// focus, then only the columns on screen.
 				if (p < B["lens-focus"].start) {
@@ -7013,6 +7023,7 @@
 	// { draw(t) } -- the finale at t (0-1) -- instead of joining the scroll.
 	function renderThemesSankey(opts = {}) {
 		const mobile = Boolean(opts.mobile);
+		const compact = opts.compact ?? mobile;
 		const chartEl = opts.el || themesChart;
 		if (!chartEl || !state.nodes.length || !state.links.length) {
 			return null;
@@ -7021,9 +7032,9 @@
 		const bounds = chartEl.getBoundingClientRect();
 		const width = mobile ? Math.max(280, Math.floor(bounds.width)) : Math.max(820, Math.floor(bounds.width));
 		const height = mobile ? Math.max(320, Math.floor(bounds.height)) : Math.max(560, Math.floor(bounds.height));
-		const top = mobile ? 2 : 44;
-		const bottom = mobile ? height - 2 : height - 34;
-		const side = mobile ? 2 : 28;
+		const top = compact ? 2 : 44;
+		const bottom = compact ? height - 2 : height - 34;
+		const side = compact ? 2 : 28;
 
 		d3.select(chartEl).selectAll("*").remove();
 
@@ -7041,8 +7052,8 @@
 		d3
 			.sankey()
 			.nodeId((d) => d.id)
-			.nodeWidth(mobile ? 16 : 20)
-			.nodePadding(mobile ? 4 : 9)
+			.nodeWidth(compact ? 16 : 20)
+			.nodePadding(compact ? 4 : 9)
 			.nodeAlign(d3.sankeyJustify)
 			.extent([
 				[side, top],
@@ -7052,7 +7063,7 @@
 
 		// Align every stage top *and* bottom so the expanded columns are equal height.
 		spreadStageHeights(graph, top, bottom);
-		if (!mobile) {
+		if (!compact) {
 			spreadNodesForLabels(chartEl, graph, top, bottom);
 		}
 
@@ -7117,6 +7128,25 @@
 
 		state.themesRendered = { nodeSelection, linkSelection, graph, mobile };
 
+		if (!compact) {
+			nodeSelection
+				.append("title")
+				.text((d) => (d.description ? `${d.label}\n${d.description}` : `${d.label}`));
+
+			nodeSelection
+				.append("text")
+				.attr("x", (d) => (d.stage !== 7 ? Math.max(1, d.x1 - d.x0) + 7 : -7))
+				.attr("y", (d) => Math.max(3, d.y1 - d.y0) / 2)
+				.attr("dy", "0.35em")
+				.attr("text-anchor", (d) => (d.stage !== 7 ? "start" : "end"))
+				.text((d) => d.label);
+
+			wrapNodeLabels(nodeSelection.selectAll("text"), computeLabelMaxWidth(graph));
+
+			const headersGroup = svg.append("g").attr("class", "sankey-stage-headers");
+			renderStageHeaders(headersGroup, graph, 24);
+		}
+
 		if (mobile) {
 			nodeSelection.style("color", (d) => `var(${stageColorVars[d.stage]})`);
 			// The finale's full chains need node_details.json; until it lands
@@ -7133,23 +7163,6 @@
 			draw(0);
 			return { draw };
 		}
-
-		nodeSelection
-			.append("title")
-			.text((d) => (d.description ? `${d.label}\n${d.description}` : `${d.label}`));
-
-		nodeSelection
-			.append("text")
-			.attr("x", (d) => (d.stage !== 7 ? Math.max(1, d.x1 - d.x0) + 7 : -7))
-			.attr("y", (d) => Math.max(3, d.y1 - d.y0) / 2)
-			.attr("dy", "0.35em")
-			.attr("text-anchor", (d) => (d.stage !== 7 ? "start" : "end"))
-			.text((d) => d.label);
-
-		wrapNodeLabels(nodeSelection.selectAll("text"), computeLabelMaxWidth(graph));
-
-		const headersGroup = svg.append("g").attr("class", "sankey-stage-headers");
-		renderStageHeaders(headersGroup, graph, 24);
 
 		drawThemes(state.themesProgress || 0, state.themesSlideT ?? 0);
 		return null;

@@ -10,6 +10,7 @@
 window.SITE_COPY = {
 	// --- Hero + chapter select (#hero-intro)
 	"hero.headline": 'Real World<br />Clim<span>a</span>te Impact<br /><span>A</span>t Scale',
+	"hero.scroll": 'Scroll',
 	"hero.subtitle": 'Explore how climate technologies across the TIF &amp; TIGF portfolios are forecast to alter the trajectory of global emissions over the next 15 years.',
 	"hero.intro": 'In this first-of-its-kind interactive experience, Capricorn Investment Group presents the global emissions landscape <strong>as it is today</strong> and <strong>how it could evolve</strong> through the scaling of climate technologies across the global economy.',
 	"hero.navIntro": 'The following experience is presented in three distinct chapters. Scroll to continue or select a chapter from the navigation bar below at any time.',

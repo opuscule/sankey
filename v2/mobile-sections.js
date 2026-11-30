@@ -31,6 +31,14 @@
 		// after this long instead.
 		scrollFallbackMs: 1000,
 		speed: 500,
+		// Desktop only (screens matching desktopQuery): a fresh swipe made
+		// during the last one's momentum tail counts as a new step instead of
+		// waiting for the tail to go quiet. It's recognised by its deltas
+		// climbing to wheelPushRatio x, and wheelPushPx above, the low point
+		// the tail had decayed to. Phones are unchanged.
+		desktopQuery: "(min-width: 901px)",
+		wheelPushRatio: 2,
+		wheelPushPx: 6,
 		// Merged into every vertical swiper's config (pagination, effects, `on`
 		// handlers...). Handlers get the swiper; s.el.closest(".split-section")
 		// finds the section.
@@ -119,14 +127,16 @@
 		let wheelLockMinUntil = 0;
 		let lastWheelTs = -Infinity;
 		let lastWheelDelta = 0;
+		// Desktop: the smallest delta seen since the lock could first lift.
+		let wheelTrough = Infinity;
 
-		// minMs: the soonest the lock may lift. A slide change locks for one
-		// slide transition; the end of a page move doesn't need to (the move
-		// itself already took that long), only the quiet gap -- otherwise a
-		// mouse-wheel notch a moment after a page move is swallowed.
+		const desktopMedia = matchMedia(opts.desktopQuery);
+
+		// minMs: the soonest the lock may lift -- one slide transition.
 		function lockWheel(minMs = opts.speed) {
 			wheelLocked = true;
 			wheelLockMinUntil = performance.now() + minMs;
+			wheelTrough = Infinity;
 		}
 
 		// Call on every wheel event; true = swallow it.
@@ -139,6 +149,12 @@
 			lastWheelDelta = delta;
 			if (wheelLocked && gap >= opts.wheelQuietMs && ts >= wheelLockMinUntil && !decaying) {
 				wheelLocked = false;
+			} else if (wheelLocked && ts >= wheelLockMinUntil && desktopMedia.matches) {
+				// Desktop: a new swipe climbing out of the old one's tail.
+				if (delta >= wheelTrough * opts.wheelPushRatio && delta - wheelTrough >= opts.wheelPushPx) {
+					wheelLocked = false;
+				}
+				wheelTrough = Math.min(wheelTrough, delta);
 			}
 			return wheelLocked;
 		}
@@ -186,7 +202,11 @@
 			pageScrolling = false;
 			pageScrollTarget = null;
 			clearTimeout(pageScrollFallback);
-			lockWheel(0); // swallow momentum left over from the flick that started it
+			// Swallow momentum left over from the flick that started it. On
+			// desktop the move itself already took a transition's time, so only
+			// the quiet gap (or a new swipe) is needed -- otherwise a mouse-wheel
+			// notch a moment after a page move is swallowed.
+			lockWheel(desktopMedia.matches ? 0 : opts.speed);
 			// Judged by where we were aiming, not where the page is: if a fling
 			// outlasted the retries, the page still belongs on the target section
 			// and the fling-window re-pin (see "native scrolling") pulls it back.

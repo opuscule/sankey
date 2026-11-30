@@ -42,9 +42,16 @@ What the script also handles:
 
 - **Trackpad momentum.** A macOS flick sends scroll events for 1–2s after the fingers lift. After
   every slide change or page move, scroll input is ignored until it has been quiet for 150ms, so
-  one flick moves one step. After a slide change the lock also lasts at least one slide transition.
-  A page move doesn't add that minimum, because the move already took that long; with it, a
-  mouse-wheel notch shortly after a page move was swallowed.
+  one flick moves one step. The lock also lasts at least one slide transition.
+- **Desktop wheel (wider than 900px only; phones unchanged).** macOS momentum keeps sending
+  1px events for 1–2s after the page looks still. On its own, the quiet-gap rule would throw away
+  a new swipe made in that tail, so it took several swipes to advance one screen. On desktop, a new
+  swipe is recognised by its deltas climbing to `wheelPushRatio` × (default 2), and at least
+  `wheelPushPx` (default 6) above, the low point the tail decayed to. That swipe takes the next
+  step. One swipe, however hard or long, is still one step. The end of a page move also skips the
+  one-transition minimum on desktop, because the move already took that long. Without that, a
+  mouse-wheel click right after a section change was swallowed. Clicks that land mid-transition are
+  still dropped.
 - **Keyboard.** Arrow Up/Down, Page Up/Down and Space / Shift+Space step one slide, handing off
   to the neighbouring section at an edge, like a wheel flick. Home resets every section to its first
   slide and jumps to the top; End jumps to the bottom. In free content the keys scroll natively.
@@ -222,6 +229,8 @@ locking, and close button behavior; the About toggle stays white regardless of t
 | `touchHandoffPx` | `40` | How far a finger must drag past an edge to move to the next section |
 | `scrollFallbackMs` | `1000` | Safari has no `scrollend` event. After this long, a page move counts as finished |
 | `speed` | `500` | Slide transition speed (ms) |
+| `desktopQuery` | `"(min-width: 901px)"` | Where the desktop wheel rules apply |
+| `wheelPushRatio` / `wheelPushPx` | `2` / `6` | Desktop: how sharply a swipe must climb out of a momentum tail to count as a new step. Lower = more responsive, but a jittery tail could double-step |
 | `swiperOptions` | `{}` | Merged into every vertical swiper |
 | `innerSwiperOptions` | `{}` | Merged into every `.inner-swiper` |
 
@@ -248,18 +257,28 @@ On a landscape screen wider than 900px (`(min-width: 901px) and (min-aspect-rati
 query in `mobile-sections.css` and `mobile.css`), the following changes. Portrait tablets keep the
 phone layout.
 
-- **Split sections run side by side.** `.split-top` becomes a left column (`--split-left: 58%`,
-  full height) and `.split-slide-content` fills the right column. The swiper stays vertical and
-  still takes input across the whole screen. The left column is roughly phone-shaped, so the
-  compact (`mobile: true`) charts lay out as they do on a phone.
-- **Type scales up** from the phone sizes with `clamp()`. Running text keeps a measure of about
-  34em, and the chapter cards sit in a row.
+- **Split sections run side by side (copy left, visual right).** `.split-slide-content` fills
+  the left column (`36%`) and `.split-top` becomes a right column (`--split-right: 64%`, full
+  height), matching root desktop's layout. The swiper stays vertical and still takes input across
+  the whole screen. Split-section charts switch to desktop layout density (`compact: false`) and
+  desktop intro SVGs (`{slug}.svg`), restoring full stage headers and node labels.
+- **Hero & Intro match root desktop.** Wide screens show the horizon-cropped globe (`98vw`),
+  `200px` logo, horizontal 3-line headline (`Real World / Climate Impact / At Scale`), the
+  branded `SCROLL` cue with Capricorn's downward-pointing "A", and root desktop's `615px` intro
+  measure and `800px` 3-column chapter cards with white blurbs and italic note.
+- **Type scales up** from the phone sizes with `clamp()`. Running text keeps a readable measure.
 - **Explore drawers open as a right-hand panel**, `min(440px, 40%)` wide. The chart stays
   visible beside it, and locking works as on the phone.
 - **The explore charts show more lenses at once.** `exploreColumns()` in `main.js` fits as many
   as stay at least 190px wide: 3 on a phone, 5 at 1024px, all 7 from about 1350px. With all 7 on
   screen the pan arrows hide. Both explore renderers return `lensesOnScreen`, and `setupPan` and
   the lens-nav frame use it.
+
+- **The chapter bar doesn't collapse (wider than 900px).** It is desktop's bar from `styles.css`:
+  the site title at its natural width, then four equal chapter segments with every title showing.
+  The active chapter's title is heavier. On narrower desktops a title that doesn't fit ends in an
+  ellipsis rather than widening its segment. The phone's collapsing bar is limited to
+  `max-width: 900px` in `mobile.css`.
 
 Resizing needs no reload. The layout flips with the media query, the charts rebuild (`onResize`
 in `mobile.js`), and the page re-pins to its section.

@@ -35,62 +35,98 @@ html {
 	display: none; /* desktop's scroll-progress tint */
 }
 
-/* Until chapter tracking starts, the intro fills the bar from first paint.
-   Inactive chapters are fixed squares; the active one takes the rest. */
-.bottom-sticky-nav__list > li,
-.bottom-sticky-nav__list > li.bottom-sticky-nav__item--label {
-	flex: 0 0 var(--m-bar-h);
-	min-width: 0;
-	overflow: hidden;
-	transition: none;
+/* Phones: the collapsing bar. Desktop (wider than 900px) keeps desktop's
+   bar from styles.css instead -- four equal chapter segments with their
+   titles always showing -- see the block after this one. */
+@media (max-width: 900px) {
+	/* Until chapter tracking starts, the intro fills the bar from first paint.
+	   Inactive chapters are fixed squares; the active one takes the rest. */
+	.bottom-sticky-nav__list > li,
+	.bottom-sticky-nav__list > li.bottom-sticky-nav__item--label {
+		flex: 0 0 var(--m-bar-h);
+		min-width: 0;
+		overflow: hidden;
+		transition: none;
+	}
+
+	.bottom-sticky-nav__list:has(.is-active) > li {
+		transition: flex-basis 0.35s ease;
+	}
+
+	.bottom-sticky-nav__list > li:has(> .is-active),
+	.bottom-sticky-nav__list > li.bottom-sticky-nav__item--label.is-active,
+	.bottom-sticky-nav__list:not(:has(.is-active)) > li.bottom-sticky-nav__item--label {
+		flex: 1 1 auto;
+	}
+
+	/* Each link exactly fills its segment: a collapsed segment clips its title,
+	   and a link wider than its square would take taps meant for the next one. */
+	.bottom-sticky-nav__list > li > a.bottom-sticky-nav__item {
+		min-width: 0;
+		overflow: hidden;
+	}
+
+	.bottom-sticky-nav__item {
+		font-size: 13px;
+		font-weight: 500;
+		/* Nudges the title down to centre its capitals, as desktop's 10px/5px
+		   padding does (see "Boxed labels" below). */
+		padding: 4px 14px 0;
+		color: transparent;
+		text-shadow: none;
+		transition: none;
+		-webkit-tap-highlight-color: transparent;
+	}
+
+	.bottom-sticky-nav__item.is-active,
+	.bottom-sticky-nav__list:not(:has(.is-active)) > li.bottom-sticky-nav__item--label {
+		color: var(--color-dark);
+		text-shadow: none;
+	}
+
+	.bottom-sticky-nav__item[data-nav-group="conclusion"].is-active {
+		color: var(--color-white);
+	}
+
+	.bottom-sticky-nav__list > li.bottom-sticky-nav__item--label {
+		font-size: 11px;
+		font-weight: 700;
+		line-height: 1.05;
+		white-space: normal;
+		text-wrap: balance;
+		cursor: pointer;
+	}
 }
 
-.bottom-sticky-nav__list:has(.is-active) > li {
-	transition: flex-basis 0.35s ease;
-}
+/* Desktop: styles.css's bar (equal segments, dark titles, the site title
+   sized to fit), at the carousel's bar height. The conclusion's title stays
+   white on its blue, as on the old desktop build (styles.css gates that rule
+   to the old build's view). */
+@media (min-width: 901px) {
+	.bottom-sticky-nav__item[data-nav-group="conclusion"] {
+		color: var(--color-white);
+	}
 
-.bottom-sticky-nav__list > li:has(> .is-active),
-.bottom-sticky-nav__list > li.bottom-sticky-nav__item--label.is-active,
-.bottom-sticky-nav__list:not(:has(.is-active)) > li.bottom-sticky-nav__item--label {
-	flex: 1 1 auto;
-}
+	.bottom-sticky-nav__item,
+	.bottom-sticky-nav__list > li.bottom-sticky-nav__item--label {
+		cursor: pointer;
+	}
 
-/* Each link exactly fills its segment: a collapsed segment clips its title,
-   and a link wider than its square would take taps meant for the next one. */
-.bottom-sticky-nav__list > li > a.bottom-sticky-nav__item {
-	min-width: 0;
-	overflow: hidden;
-}
+	/* Equal segments at every desktop width: a long title can't widen its
+	   segment (styles.css lets nowrap text do that below ~1300px); it
+	   tightens its padding and, if it still doesn't fit, ends in an ellipsis. */
+	.bottom-sticky-nav__list > li:not(.bottom-sticky-nav__item--label) {
+		min-width: 0;
+	}
 
-.bottom-sticky-nav__item {
-	font-size: 13px;
-	font-weight: 500;
-	/* Nudges the title down to centre its capitals, as desktop's 10px/5px
-	   padding does (see "Boxed labels" below). */
-	padding: 4px 14px 0;
-	color: transparent;
-	text-shadow: none;
-	transition: none;
-	-webkit-tap-highlight-color: transparent;
-}
-
-.bottom-sticky-nav__item.is-active,
-.bottom-sticky-nav__list:not(:has(.is-active)) > li.bottom-sticky-nav__item--label {
-	color: var(--color-dark);
-	text-shadow: none;
-}
-
-.bottom-sticky-nav__item[data-nav-group="conclusion"].is-active {
-	color: var(--color-white);
-}
-
-.bottom-sticky-nav__list > li.bottom-sticky-nav__item--label {
-	font-size: 11px;
-	font-weight: 700;
-	line-height: 1.05;
-	white-space: normal;
-	text-wrap: balance;
-	cursor: pointer;
+	.bottom-sticky-nav__list > li > a.bottom-sticky-nav__item {
+		display: block;
+		align-content: center;
+		min-width: 0;
+		overflow: hidden;
+		padding-inline: clamp(10px, 1.25vw, 18px);
+		text-overflow: ellipsis;
+	}
 }
 
 /* The tooltip and frame are desktop affordances. */
@@ -209,18 +245,18 @@ html {
 	padding-top: calc(var(--m-bar-h) + 17vh);
 }
 
-/* Staggered intro: globe -> logo -> headline -> arrow. */
+/* Staggered intro: globe -> logo -> headline -> scroll cue. */
 .m-hero__globe,
 .m-hero__logo,
 .m-hero__headline,
-.m-hero__arrow {
+.m-hero__scroll {
 	animation: m-hero-fade-in 0.8s ease both;
 }
 
 .m-hero__globe { animation-duration: 1.2s; }
 .m-hero__logo { animation-delay: 0.5s; }
 .m-hero__headline { animation-delay: 1s; }
-.m-hero__arrow { animation-delay: 1.7s; }
+.m-hero__scroll { animation-delay: 1.7s; }
 
 @keyframes m-hero-fade-in {
 	from { opacity: 0; }
@@ -231,7 +267,7 @@ html {
 	.m-hero__globe,
 	.m-hero__logo,
 	.m-hero__headline,
-	.m-hero__arrow {
+	.m-hero__scroll {
 		animation: none;
 	}
 }
@@ -270,15 +306,41 @@ html {
 	width: min-content;
 }
 
-.m-hero__arrow {
-	border-bottom: 2px solid var(--color-white);
-	border-right: 2px solid var(--color-white);
-	bottom: 9vh;
-	height: 14px;
+/* "SCROLL" cue with Capricorn's branded "A" rotated 90deg to point down
+   (matching https://sifreport2026.capricornllc.com/). */
+.m-hero__scroll {
+	align-items: center;
+	appearance: none;
+	background: none;
+	border: 0;
+	bottom: calc(clamp(16px, 3svh, 36px) + 5px);
+	color: var(--color-white);
+	cursor: pointer;
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
 	left: 50%;
+	padding: 6px 10px;
 	position: absolute;
-	transform: translateX(-50%) rotate(45deg);
-	width: 14px;
+	transform: translateX(-50%);
+	z-index: 5;
+	-webkit-tap-highlight-color: transparent;
+}
+
+.m-hero__scroll-label {
+	font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+	font-size: 0.65rem;
+	font-weight: 600;
+	letter-spacing: 0.16em;
+	line-height: 1;
+	text-transform: uppercase;
+}
+
+.m-hero__scroll-mark {
+	display: block;
+	height: 20px;
+	transform: rotate(90deg);
+	width: 20px;
 }
 
 /* --- Chapter cards (page 04) -------------------------------------------- */
@@ -1320,13 +1382,12 @@ html {
 		--m-measure: 34em;
 	}
 
-	/* Type: phone sizes are the floor; ~1440px wide is the design width. */
-	.m-text { font-size: clamp(19px, 1.5vw, 26px); }
-	.m-text--lead { font-size: clamp(30px, 2.7vw, 46px); }
-	.m-text--dense { font-size: clamp(16px, 1.25vw, 21px); }
-	.m-text--xl { font-size: clamp(28px, 2.6vw, 46px); }
-	.m-text--about p { font-size: clamp(17px, 1.25vw, 21px); }
-	.m-text--prompt { font-size: clamp(21px, 1.7vw, 30px); }
+	/* Type: fluid scaling combining rem + vw so 200% browser zoom remains responsive. */
+	.m-text { font-size: clamp(1.1875rem, 0.85rem + 0.65vw, 1.5rem); }
+	.m-text--lead { font-size: clamp(1.8rem, 0.8rem + 1.8vw, 2.7rem); line-height: 1.12; }
+	.m-text--dense { font-size: clamp(1.05rem, 0.75rem + 0.6vw, 1.35rem); }
+	.m-text--xl { font-size: clamp(1.75rem, 0.9rem + 1.6vw, 2.875rem); }
+	.m-text--prompt { font-size: clamp(1.3rem, 0.9rem + 0.8vw, 1.85rem); }
 
 	/* Full screens: one centred column. */
 	.m-slide:not(.m-slide--explore) {
@@ -1342,87 +1403,199 @@ html {
 		max-width: min(22em, 100%);
 	}
 
-	.m-slide > .m-text--about {
-		max-width: min(46em, 100%);
+	/* Hero (slide 1): matches root desktop's horizon globe, 200px logo, and
+	   horizontal 3-line Helvetica Extended headline, with the branded SCROLL cue. */
+	.m-slide--hero {
+		background: linear-gradient(180deg, var(--color-dark) 0%, rgb(0 0 0 / 0) 70%);
+		padding-top: var(--m-bar-h);
 	}
 
-	/* Hero: sized by height, so the globe, logo and headline keep the
-	   phone's proportions instead of scaling with the width. */
 	.m-hero__globe {
-		width: min(150vw, 130vh);
+		--globe-arc-top: 10dvh;
+		max-width: none;
+		top: calc(var(--globe-arc-top) - 16.34vw);
+		width: 98vw;
+		z-index: 1;
 	}
 
 	.m-hero__logo {
-		width: min(46vw, 30vh);
+		left: 50%;
+		position: absolute;
+		top: 24dvh;
+		transform: translateX(-50%);
+		width: 200px;
+		z-index: 4;
 	}
 
-	/* Chapter cards: one row of three under the intro line. */
+	.m-hero__headline {
+		font-size: clamp(2.2rem, 7.8vw, 11rem);
+		left: 0;
+		letter-spacing: -0.02em;
+		line-height: 0.88;
+		margin: 0;
+		position: absolute;
+		right: 0;
+		text-wrap: balance;
+		top: 35dvh;
+		width: auto;
+		z-index: 5;
+	}
+
+	/* Intro slides 2-5: match root desktop's .hero-subtitle, .hero-copy-2,
+	   .hero-copy-nav, and .hero-copy-3 proportions. */
+	.m-slide > .m-text--subtitle {
+		font-size: clamp(1.05rem, 0.65rem + 1.15vw, 1.6rem);
+		font-weight: 500;
+		line-height: 1.25;
+		max-width: var(--max-copy-width);
+		text-wrap: balance;
+		width: min(100%, var(--max-copy-width));
+	}
+
+	.m-slide > .m-text--intro {
+		font-size: clamp(1.625rem, 1rem + 1.15vw, 2.1875rem);
+		font-weight: 400;
+		letter-spacing: -0.02em;
+		line-height: 1.2;
+		max-width: var(--max-copy-width);
+		text-align: left;
+		width: min(100%, var(--max-copy-width));
+	}
+
+	/* Chapter cards (slide 4): 800px 3-column grid with 615px intro and italic
+	   note, dark-on-color links and white blurbs matching root desktop. */
 	.m-chapters {
 		display: grid;
-		gap: 0 clamp(20px, 2.5vw, 40px);
+		gap: clamp(1.5rem, 3dvh, 2.5rem) 10px;
 		grid-template-columns: repeat(3, minmax(0, 1fr));
-		max-width: 1200px;
+		justify-items: center;
+		max-width: 800px;
 		width: 100%;
 	}
 
 	.m-chapters > .m-text,
 	.m-chapters__note {
 		grid-column: 1 / -1;
+		max-width: var(--max-copy-width);
+		text-align: left;
+		width: min(100%, var(--max-copy-width));
 	}
 
 	.m-chapters > .m-text {
-		font-size: clamp(18px, 1.4vw, 24px);
-		margin-bottom: 36px;
+		font-size: clamp(1.625rem, 1rem + 1.15vw, 2.1875rem);
+		font-weight: 400;
+		line-height: 1.2;
+		margin: 0;
 	}
 
 	.m-chapters__card {
-		margin: 0 0 1.5rem;
+		margin: 0;
+		width: 100%;
 	}
 
 	.m-chapters__card > a {
-		font-size: clamp(20px, 1.5vw, 26px);
+		font-size: 16px;
+		font-weight: 700;
+		padding: 12px 16px 6px;
+		text-align: left;
 	}
 
-	.m-chapters__card > p {
-		font-size: clamp(14px, 1.05vw, 18px);
-		margin-inline: 0;
+	.m-chapters__card[data-nav-group] > p {
+		color: var(--color-white);
+		font-size: 14px;
+		line-height: 1.4;
+		margin: 0;
+		padding: 10px;
 	}
 
 	.m-chapters__note {
-		font-size: clamp(11px, 0.85vw, 14px);
-		margin-top: 16px;
+		color: var(--color-white);
+		font-size: 13px;
+		font-style: italic;
+		line-height: 1.4;
+		margin: 0;
 	}
 
-	/* Split screens: the visual on the left, the text centred in the right
-	   column (the side-by-side geometry is in mobile-sections.css). */
+	.m-slide > .m-text--about {
+		max-width: var(--max-copy-width);
+		width: min(100%, var(--max-copy-width));
+	}
+
+	.m-text--about p {
+		font-size: clamp(1rem, 0.85rem + 0.35vw, 1.2rem);
+		font-weight: 400;
+		line-height: 1.55;
+		margin-bottom: 1.25rem;
+	}
+
+	/* Split screens: copy on the left (~36%), visual/chart on the right (~64%),
+	   matching root desktop's .sankey-layout / .themes-layout / .impacts-layout
+	   (side-by-side column geometry is in mobile-sections.css). */
 	.split-section.m-section .split-top {
-		padding: calc(var(--m-bar-h) + 32px) clamp(16px, 2vw, 40px) 32px var(--m-gutter);
+		padding: calc(var(--m-bar-h) + 6dvh) 4vw 8dvh 2vw;
 	}
 
 	.split-section.m-section .split-slide-content {
 		align-items: flex-start;
 		justify-content: center;
-		padding: var(--m-bar-h) calc(var(--m-gutter) + 24px) 0 clamp(24px, 3vw, 56px);
+		padding: var(--m-bar-h) 2vw 0 4vw;
 	}
 
 	.split-section.m-section .split-slide-content > * {
-		max-width: min(var(--m-measure), 100%);
+		max-width: 100%;
 	}
 
-	/* Chapter 2 company lists: the size container is now the left column. */
+	.split-section.m-section .split-slide-content .m-text:not(.m-text--lead):not(.m-text--dense) {
+		font-size: clamp(1.25rem, 0.9rem + 0.55vw, 1.5rem);
+		line-height: 1.3;
+		text-wrap: balance;
+	}
+
+	.split-section.m-section .split-slide-content .m-text--dense {
+		font-size: clamp(1.1rem, 0.85rem + 0.45vw, 1.35rem);
+		line-height: 1.35;
+	}
+
+	/* Restore desktop chart typography inside split-section SVGs. */
+	.m-visual__chart .stage-header {
+		font-size: 1rem;
+	}
+
+	.m-visual__chart .sankey-node text {
+		font-size: 11px;
+	}
+
+	.m-visual__chart .lens-focus-axis__label {
+		font-size: 16px;
+	}
+
+	.m-finale .sankey-links {
+		opacity: 1;
+	}
+
+	.m-finale .sankey-node text {
+		fill: var(--color-white);
+		opacity: 0.54;
+	}
+
+	.m-finale .sankey-node.is-selected text {
+		opacity: 1;
+	}
+
+	/* Chapter 2 company lists: the size container is now the right column. */
 	.m-chips {
 		font-size: min(22px, 3.4cqh, 3.2cqw);
 	}
 
-	/* Chapter 3 walk node: a little larger in the bigger column. */
+	/* Chapter 3 walk node: sized for the right column. */
 	.m-walk__bar.impacts-node-visual__bar {
 		height: 160px;
 		max-height: 160px;
 		width: 52px;
 	}
 
-	.m-walk__name { font-size: clamp(16px, 1.3vw, 22px); }
-	.m-walk__pct { font-size: clamp(26px, 2.2vw, 38px); }
+	.m-walk__name { font-size: clamp(1rem, 0.85rem + 0.4vw, 1.375rem); }
+	.m-walk__pct { font-size: clamp(1.625rem, 1.1rem + 1vw, 2.375rem); }
 
 	/* Explore: the drawers open as a panel on the right; the chart stays
 	   visible beside it. */
@@ -1456,8 +1629,8 @@ html {
 		padding-inline: var(--m-gutter) max(var(--m-gutter), 100px);
 	}
 
-	.m-explore__title { font-size: clamp(19px, 1.5vw, 26px); }
-	.m-company__sentence { font-size: clamp(15px, 1.15vw, 19px); max-width: 48em; }
+	.m-explore__title { font-size: clamp(1.1875rem, 0.85rem + 0.65vw, 1.625rem); }
+	.m-company__sentence { font-size: clamp(0.95rem, 0.8rem + 0.35vw, 1.1875rem); max-width: 48em; }
 
 	/* Methodology / legal: a readable column on the full-width panel. */
 	.m-methodology {
@@ -1479,6 +1652,12 @@ html {
 	.m-tabs__tab,
 	.swiper-pagination-bullet {
 		cursor: pointer;
+	}
+}
+
+@supports (text-box: trim-both cap alphabetic) {
+	@media (min-width: 901px) and (min-aspect-ratio: 1/1) {
+		.m-chapters__card > a { padding-block: 11px; }
 	}
 }
 

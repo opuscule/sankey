@@ -883,6 +883,9 @@
 		];
 
 		setupChapterBar(mobileSections);
+		document.querySelector("[data-m-hero-scroll]")?.addEventListener("click", () => {
+			mobileSections.sections[0]?.swiper?.slideNext();
+		});
 		// In-page links (chapter cards, the "Conclusion" link inside the nav
 		// note copy) name desktop section ids; each maps to the mobile section
 		// carrying the same data-m-anchor.
