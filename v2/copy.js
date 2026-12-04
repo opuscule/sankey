@@ -24,11 +24,13 @@ window.SITE_COPY = {
 	// --- Chapter titles -- shared by the hero chapter cards and the bottom sticky nav
 	"nav.globalEmissions.title": 'Global Emissions Landscape',
 	"nav.globalEmissions.blurb": 'Explore how emissions flow through the global economic system.',
+	"nav.exploreEmissions.title": 'Explore Emissions',
 	"nav.portfolio.title": 'TIF &amp; TIGF Portfolios',
 	"nav.portfolio.blurb": 'See where TIF &amp; TIGF portfolio companies are developing solutions across this system.',
 	"nav.technologyImpacts.title": 'TIF &amp; TIGF Technology Impacts',
 	"nav.technologyImpacts.blurb": 'Explore how these solutions could reshape global emissions flows.',
-	"nav.siteTitle": 'Real World Climate Impact At Scale',
+	"nav.exploreImpacts.title": 'Explore Impacts',
+	"nav.siteTitle": '<svg xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 29 28" aria-hidden="true"><path fill="var(--color-dark)" d="M24.1159 13.9274c-.192-.3801-.551-.4-.827-.525-3.763-1.646-7.535-3.269-11.3-4.90605-3.21065-1.39467-6.41898-2.79467-9.62498-4.2-.616-.269-1.22599-.556-1.855989-.788-.16257-.04173-.303808-.14244-.396225-.28255-.0924178-.1401-.1294051-.30958-.10377548-.47545.02299998-.746.00799338-1.492.01199338-2.238 0-.5459998.0790007-.613.5820011-.4 1.056995.449 2.099995.923 3.154995 1.385 4.30467 1.89667 8.60998 3.793 12.91598 5.689 3.511 1.551 6.985 3.19005 10.541 4.62995.4933.1135.9214.418 1.1902.8468.2689.4288.3566.9468.2438 1.4403-.11 1.2-.028 1.1999-1.119 1.6799-4.8053 2.122-9.6093 4.2464-14.412 6.3731-4.14264 1.8306-8.28631 3.6593-12.430976 5.486-.6439997.284-.6640072.269-.6670072-.437v-2.4c-.01818849-.1217.0067567-.2459.0704957-.3511.0637385-.1052.1622705-.1848.2785185-.2249 3.689329-1.5847 7.373989-3.18 11.053969-4.786 2.871-1.25 5.736-2.5161 8.607-3.7681 1.356-.591 2.719-1.164 4.09-1.75"/><path fill="var(--color-dark)" d="M6.79593 13.8183V8.17434c0-.57.05801-.61.56601-.394.744.316 1.48899.629 2.22299.968.12335.04394.22645.13135.28996.24585.06352.11451.08308.24825.05504.37615-.072.73896-.036 1.48796-.037 2.23296 0 2.183-.02 4.367.015 6.549.0265.2005-.01935.4039-.12932.5736-.10997.1698-.27685.2947-.47067.3524-.727.262-1.42.6-2.131.9-.407.17-.37901-.155-.37901-.406v-5.751"/></svg>',
 	"nav.conclusion.title": 'Conclusion',
 
 	// --- Global emissions Sankey narrative (#sankey-narrative). beatN = SCENES in main.js

@@ -2640,6 +2640,7 @@
 			.bottom-sticky-nav {
 				top: 0;
 				display: flex;
+				flex-direction: column;
 				left: 0;
 				position: fixed;
 				transform: translateY(-100%);
@@ -2731,16 +2732,21 @@
 				width: 100%;
 			}
 
-			/* width/left set by JS as each nav section's own scroll progress advances */
-			.bottom-sticky-nav__list::after {
-				background-color: rgb(0 0 0 / 0.075);
-				content: "";
-				height: 100%;
-				left: var(--nav-progress-left, 0px);
+			.bottom-sticky-nav__progress {
+				background: #fff;
+				height: 3px;
 				pointer-events: none;
-				position: absolute;
-				top: 0;
-				width: var(--nav-progress-width, 0px);
+				transform: scaleX(var(--nav-progress, 0));
+				transform-origin: left center;
+				transition: transform 0.18s ease-out;
+				width: 100%;
+				will-change: transform;
+			}
+
+			@media (prefers-reduced-motion: reduce) {
+				.bottom-sticky-nav__progress {
+					transition: none;
+				}
 			}
 
 			.bottom-sticky-nav__list > li {
@@ -2750,9 +2756,19 @@
 
 			.bottom-sticky-nav__list > li.bottom-sticky-nav__item--label {
 				flex: 0 0 auto;
-				font-family: "Helvetica Extended", "Helvetica Neue", Helvetica, Arial, sans-serif;
-				text-transform: uppercase;
-				font-size: 12px;
+				justify-content: center;
+				padding: 0 14px;
+			}
+
+			.bottom-sticky-nav__item--label svg {
+				display: block;
+				flex-shrink: 0;
+				height: 18px;
+				width: auto;
+			}
+
+			.bottom-sticky-nav__list > li.bottom-sticky-nav__li--explore {
+				flex: 0 0 auto;
 			}
 
 			.bottom-sticky-nav__item {
@@ -2775,12 +2791,8 @@
 				flex: 1 1 auto;
 			}
 
-			.bottom-sticky-nav__item.is-active {
-				/* font-weight: 700; */
-				text-shadow: 0px 0px 1px black;
-			}
-
-			.bottom-sticky-nav__item--label {
+			.bottom-sticky-nav__item--label,
+			.bottom-sticky-nav__item--explore {
 				background: #fff;
 			}
 
@@ -2798,11 +2810,6 @@
 
 			.bottom-sticky-nav__item[data-nav-group="conclusion"] {
 				background: var(--color-emissions);
-			}
-
-			/* Desktop only: mobile.css keeps inactive titles transparent. */
-			html:not([data-view="mobile"]) .bottom-sticky-nav__item[data-nav-group="conclusion"] {
-				color: var(--color-white);
 			}
 
 			/* Fixed pins (desktop only; gated by the "pins-fixed" class main.js adds

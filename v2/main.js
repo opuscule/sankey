@@ -1055,7 +1055,7 @@
 				// Chapter 1's two charts, built (and rebuilt on resize) by mobile.js.
 				chapter1: {
 					narrative: (svgEl) => render({ el: svgEl, mobile: true, compact: isCompactLayout(), idPrefix: "mn-" }),
-					explore: (svgEl, options) => renderExploreChart(svgEl, options)
+					explore: (svgEl, options) => renderExploreChart(svgEl, { ...options, compact: isCompactLayout() })
 				},
 				// The page-30 finale chart, built (and rebuilt on resize) by mobile.js.
 				portfolioFinale: (svgEl) => renderThemesSankey({ el: svgEl, mobile: true, compact: isCompactLayout() }),
@@ -1066,7 +1066,7 @@
 					ready: Promise.all([ensureAvoidedData(), ensureNodeDetails()]),
 					walkCompany: IMPACTS_WALK_COMPANY,
 					walk: (svgEl) => renderImpactsWalkChart({ el: svgEl, mobile: true, compact: isCompactLayout() }),
-					explore: (svgEl, options) => renderImpactsExploreChart(svgEl, options)
+					explore: (svgEl, options) => renderImpactsExploreChart(svgEl, { ...options, compact: isCompactLayout() })
 				}
 			});
 			return;
@@ -6445,20 +6445,22 @@
 		return { lensesOnScreen, columnGap };
 	}
 
-	function renderExploreChart(svgEl, { onSelect } = {}) {
+	function renderExploreChart(svgEl, { onSelect, compact = true } = {}) {
 		const frame = svgEl.parentElement.getBoundingClientRect();
 		const viewW = Math.max(280, Math.floor(frame.width));
 		const height = Math.max(360, Math.floor(frame.height));
-		const nodeW = 14;
-		const padX = 16;
+		const nodeW = compact ? 14 : 20;
+		const padX = compact ? 16 : 28;
 		// Below seven on screen, the last visible column's labels run off its edge.
-		const { lensesOnScreen, columnGap } = exploreColumns(viewW, padX, nodeW);
-		const labelW = columnGap - 32;
-		const top = 30;
-		const bottom = height - 6;
+		const { lensesOnScreen, columnGap } = compact
+			? exploreColumns(viewW, padX, nodeW)
+			: { lensesOnScreen: 7, columnGap: Math.floor((viewW - 2 * padX - nodeW) / 6) };
+		const labelW = compact ? columnGap - 32 : Math.max(58, columnGap - 32);
+		const top = compact ? 30 : 70;
+		const bottom = compact ? height - 6 : height - 34;
 		const left = padX;
-		const right = left + 6 * columnGap + nodeW;
-		const width = right + padX;
+		const right = compact ? left + 6 * columnGap + nodeW : viewW - padX;
+		const width = compact ? right + padX : viewW;
 		const gradientId = (sourceStage, targetStage) => `mx-${linkGradientId(sourceStage, targetStage)}`;
 
 		const svg = d3.select(svgEl);
@@ -6473,7 +6475,7 @@
 			.sankey()
 			.nodeId((d) => d.id)
 			.nodeWidth(nodeW)
-			.nodePadding(4)
+			.nodePadding(compact ? 4 : 9)
 			.nodeAlign(d3.sankeyJustify)
 			.extent([
 				[left, top],
@@ -6554,18 +6556,21 @@
 			.attr("width", nodeW + labelW + 6)
 			.attr("height", (d) => Math.max(nodeH(d), 24));
 
-		svg
-			.append("g")
-			.attr("class", "sankey-stage-headers")
-			.selectAll("text")
-			.data([...stageBounds.entries()].filter(([stage]) => STAGE_META[stage]))
-			.join("text")
-			.attr("class", "stage-header")
-			.attr("x", ([stage, bounds]) => (stage === 7 ? bounds.x1 : bounds.x0))
-			.attr("y", top - 14)
-			.attr("text-anchor", ([stage]) => (stage === 7 ? "end" : "start"))
-			.attr("fill", ([stage]) => `var(${stageColorVars[stage]})`)
-			.text(([stage]) => STAGE_META[stage].label);
+		const headersGroup = svg.append("g").attr("class", "sankey-stage-headers");
+		if (compact) {
+			headersGroup
+				.selectAll("text")
+				.data([...stageBounds.entries()].filter(([stage]) => STAGE_META[stage]))
+				.join("text")
+				.attr("class", "stage-header")
+				.attr("x", ([stage, bounds]) => (stage === 7 ? bounds.x1 : bounds.x0))
+				.attr("y", top - 14)
+				.attr("text-anchor", ([stage]) => (stage === 7 ? "end" : "start"))
+				.attr("fill", ([stage]) => `var(${stageColorVars[stage]})`)
+				.text(([stage]) => STAGE_META[stage].label);
+		} else {
+			renderStageHeaders(headersGroup, graph, top - 26);
+		}
 
 		svg.on("click", () => {
 			if (selectedId) {
@@ -6590,6 +6595,7 @@
 					...info,
 					id: selectedId,
 					throughputText: siteCopy("mobile.explore.throughput", { value: fmtMt(info.throughputMt / 1000) }),
+					desktopThroughputText: `${fmtMt(info.throughputMt / 1000)} Gt`,
 					shareText: siteCopy("mobile.explore.share", {
 						pct: d3.format(".1f")(info.sharePct),
 						stage: info.stageLabel
@@ -6630,18 +6636,20 @@
 	// there's no company (or no data for it). Nodes aren't tappable: companies
 	// are picked from the company list. Returns what mobile.js pans and fills
 	// the info bar with.
-	function renderImpactsExploreChart(svgEl, { company = null } = {}) {
+	function renderImpactsExploreChart(svgEl, { company = null, compact = true } = {}) {
 		const frame = svgEl.parentElement.getBoundingClientRect();
 		const viewW = Math.max(280, Math.floor(frame.width));
 		const height = Math.max(360, Math.floor(frame.height));
-		const nodeW = 14;
-		const padX = 16;
-		// Same columns as renderExploreChart, so the lens navigator pans both alike.
-		const { lensesOnScreen, columnGap } = exploreColumns(viewW, padX, nodeW);
-		const labelW = columnGap - 32;
-		const top = 30;
-		const bottom = height - 6;
-		const width = padX + 6 * columnGap + nodeW + padX;
+		const nodeW = compact ? 14 : 20;
+		const padX = compact ? 16 : 28;
+		const gtScale = compact ? null : createGtScale(height, IMPACTS_SCENARIO_ID);
+		const { lensesOnScreen, columnGap } = compact
+			? exploreColumns(viewW, padX, nodeW)
+			: { lensesOnScreen: 7, columnGap: Math.floor((viewW - 2 * padX - nodeW) / 6) };
+		const top = compact ? 30 : gtScale.gtToY(gtScale.layoutGt);
+		const bottom = compact ? height - 6 : gtScale.axisBottom;
+		const width = compact ? padX + 6 * columnGap + nodeW + padX : viewW;
+		const scaleFactor = compact ? 1 : gtScale.scaleFactor;
 		const gradientId = (sourceStage, targetStage) => `mi-${linkGradientId(sourceStage, targetStage)}`;
 
 		const scenarioKey = resolveScenarioRequest(IMPACTS_SCENARIO_ID).resolvedScenarioKey;
@@ -6657,12 +6665,12 @@
 				width,
 				bandTop: top,
 				axisBottom: bottom,
-				scaleFactor: 1,
+				scaleFactor,
 				chartEl: svgEl,
 				avoidedMap,
 				side: padX,
 				nodeWidth: nodeW,
-				nodePadding: 4,
+				nodePadding: compact ? 4 : 9,
 				...extra
 			});
 
@@ -6803,25 +6811,29 @@
 		const labelsLeft = (d) => d.stage === 7;
 		const labels = nodeSelection
 			.append("text")
-			.attr("x", (d) => (labelsLeft(d) ? -6 : nodeW + 6))
+			.attr("x", (d) => (labelsLeft(d) ? (compact ? -6 : -8) : nodeW + (compact ? 6 : 8)))
 			.attr("y", (d) => nodeH(d) / 2)
 			.attr("dy", "0.35em")
 			.attr("text-anchor", (d) => (labelsLeft(d) ? "end" : "start"))
 			.text((d) => d.label);
+		const labelW = compact ? columnGap - 32 : computeLabelMaxWidth(graph);
 		wrapNodeLabels(labels, labelW);
 
-		svg
-			.append("g")
-			.attr("class", "sankey-stage-headers")
-			.selectAll("text")
-			.data([...stageBounds.entries()].filter(([stage]) => STAGE_META[stage]))
-			.join("text")
-			.attr("class", "stage-header")
-			.attr("x", ([stage, bounds]) => (stage === 7 ? bounds.x1 : bounds.x0))
-			.attr("y", top - 14)
-			.attr("text-anchor", ([stage]) => (stage === 7 ? "end" : "start"))
-			.attr("fill", ([stage]) => `var(${stageColorVars[stage]})`)
-			.text(([stage]) => STAGE_META[stage].label);
+		const headersGroup = svg.append("g").attr("class", "sankey-stage-headers");
+		if (compact) {
+			headersGroup
+				.selectAll("text")
+				.data([...stageBounds.entries()].filter(([stage]) => STAGE_META[stage]))
+				.join("text")
+				.attr("class", "stage-header")
+				.attr("x", ([stage, bounds]) => (stage === 7 ? bounds.x1 : bounds.x0))
+				.attr("y", top - 14)
+				.attr("text-anchor", ([stage]) => (stage === 7 ? "end" : "start"))
+				.attr("fill", ([stage]) => `var(${stageColorVars[stage]})`)
+				.text(([stage]) => STAGE_META[stage].label);
+		} else {
+			renderStageHeaders(headersGroup, graph, 24);
+		}
 
 		const focusNode = graph.nodes.find((node) => node.id === state.portfolioBusinessNodeMap.get(businessId));
 		return {
@@ -6860,6 +6872,8 @@
 	const P_LEAD_END = (THEMES_TRAVEL_VH + FINALE_LEAD_FADE_VH) / THEMES_SCROLL_VH;
 	const P_FINALE_END =
 		(THEMES_TRAVEL_VH + FINALE_LEAD_FADE_VH + FINALE_ANIM_VH) / THEMES_SCROLL_VH;
+	// Resting opacity of an unlit themes-chart node; lit nodes ramp to 1.
+	const THEMES_NODE_DIM = 0.25;
 
 	// The layout's fade-in is now driven by slideT (see drawThemes), running
 	// during the section-to-section slide itself so it's already fully
@@ -6977,7 +6991,9 @@
 		if (!infoWrap || !rosterWrap) {
 			return;
 		}
+		state.themesLeadEl = document.querySelector(".themes-lead");
 		const finaleLeadEl = infoWrap.querySelector(".themes-finale-lead");
+		state.themesFinaleLeadEl = finaleLeadEl;
 		infoWrap.innerHTML = "";
 		if (finaleLeadEl) {
 			infoWrap.append(finaleLeadEl);
@@ -7126,7 +7142,7 @@
 			.attr("width", (d) => Math.max(1, d.x1 - d.x0))
 			.attr("height", (d) => Math.max(3, d.y1 - d.y0));
 
-		state.themesRendered = { nodeSelection, linkSelection, graph, mobile };
+		state.themesRendered = { nodeSelection, linkSelection, graph, mobile, compact };
 
 		if (!compact) {
 			nodeSelection
@@ -7149,19 +7165,87 @@
 
 		if (mobile) {
 			nodeSelection.style("color", (d) => `var(${stageColorVars[d.stage]})`);
+			// Populate the desktop left-column roster once so drawThemeState and
+			// drawFinale drive both the 3-column roster and the live Sankey together.
+			if (state.themesModel?.length && !state.themesModel[0]?.columnEl) {
+				renderThemesRoster(state.themesModel);
+			}
+
 			// The finale's full chains need node_details.json; until it lands
 			// each company lights only its direct neighbours.
+			let mode = "theme";
+			let activeTopState = "chips";
 			let finaleT = 0;
+
+			const showTheme = (topState) => {
+				mode = "theme";
+				activeTopState = topState || "chips";
+				const model = state.themesModel || [];
+				let activeSlugs = [];
+				if (activeTopState === "chips-all") {
+					activeSlugs = model.map((theme) => theme.slug);
+				} else if (activeTopState.startsWith("chips-")) {
+					activeSlugs = [activeTopState.slice("chips-".length)];
+				}
+
+				if (state.themesLeadEl) {
+					state.themesLeadEl.style.opacity = "1";
+				}
+				if (state.themesFinaleLeadEl) {
+					state.themesFinaleLeadEl.style.opacity = "0";
+				}
+
+				const litNodeIds = new Set();
+				model.forEach((theme) => {
+					const isActive = activeSlugs.includes(theme.slug);
+					const showBlurb = activeSlugs.length === 1 && isActive;
+					if (theme.infoEl) {
+						theme.infoEl.style.opacity = showBlurb ? "1" : "0";
+					}
+					if (theme.columnEl) {
+						theme.columnEl.classList.toggle("is-active", isActive);
+					}
+					theme.companies.forEach((company) => {
+						if (company.el) {
+							company.el.classList.toggle("is-lit", isActive);
+						}
+						if (isActive && company.nodeId) {
+							litNodeIds.add(company.nodeId);
+						}
+					});
+				});
+
+				linkSelection.style("opacity", 0);
+				nodeSelection.classed("is-selected", false);
+				if (compact) {
+					nodeSelection.style("opacity", 1).style("--m-finale-lit", "0%");
+				} else {
+					nodeSelection.style("opacity", (d) => (litNodeIds.has(d.id) ? 1 : THEMES_NODE_DIM));
+				}
+			};
+
 			const draw = (t) => {
+				mode = "finale";
 				finaleT = clamp01(t);
+				if (state.themesLeadEl) {
+					state.themesLeadEl.style.opacity = "0";
+				}
+				(state.themesModel || []).forEach((theme) => {
+					if (theme.infoEl) {
+						theme.infoEl.style.opacity = "0";
+					}
+				});
 				drawFinale(finaleT * 100, false);
 			};
+
 			ensureNodeDetails().then(() => {
 				state.finaleChains = null;
-				draw(finaleT);
+				if (mode === "finale") {
+					draw(finaleT);
+				}
 			});
-			draw(0);
-			return { draw };
+			showTheme("chips");
+			return { draw, showTheme };
 		}
 
 		drawThemes(state.themesProgress || 0, state.themesSlideT ?? 0);
@@ -7226,7 +7310,7 @@
 		});
 
 		if (rendered && rendered.nodeSelection) {
-			rendered.nodeSelection.style("opacity", (d) => 0.05 + 0.95 * (nodeLit.get(d.id) || 0));
+			rendered.nodeSelection.style("opacity", (d) => THEMES_NODE_DIM + (1 - THEMES_NODE_DIM) * (nodeLit.get(d.id) || 0));
 		}
 	}
 
@@ -7464,12 +7548,12 @@
 				return lit;
 			};
 			rendered.nodeSelection
-				.style("opacity", (d) => rendered.mobile ? 1 : 0.05 + 0.95 * nodeLit(d))
+				.style("opacity", (d) => rendered.compact ? 1 : THEMES_NODE_DIM + (1 - THEMES_NODE_DIM) * nodeLit(d))
 				.classed("is-selected", (d) => {
 					const mains = chains.mainNodeIndices.get(d.id);
 					return mains ? mains.some((oi) => litByIndex[oi] > 0.45) : false;
 				});
-			if (rendered.mobile) {
+			if (rendered.compact) {
 				rendered.nodeSelection.style("--m-finale-lit", (d) => `${100 * nodeLit(d)}%`);
 			}
 		}
@@ -7526,7 +7610,7 @@
 		const chains = buildFinaleChains();
 		if (state.themesRendered && state.themesRendered.nodeSelection) {
 			state.themesRendered.nodeSelection
-				.style("opacity", (d) => (chains.nodeOwners.has(d.id) ? 1 : 0.05))
+				.style("opacity", (d) => (chains.nodeOwners.has(d.id) ? 1 : THEMES_NODE_DIM))
 				.classed("is-selected", (d) => chains.mainNodeIndices.has(d.id));
 		}
 		if (state.themesRendered && state.themesRendered.linkSelection) {

@@ -201,9 +201,10 @@
 		}
 		let chart = build(svg);
 		const clock = { t: 0 };
+		let currentState = "chips";
 		let tween = null;
 
-		function go(target, animate) {
+		function goFinale(target, animate) {
 			tween?.kill();
 			if (!animate || reduceMotion || !window.gsap) {
 				clock.t = target;
@@ -215,9 +216,24 @@
 			tween = gsap.to(clock, { t: target, duration: FINALE_DURATION, ease: "none", onUpdate: () => chart?.draw(clock.t) });
 		}
 
+		function apply(topState, animate) {
+			currentState = topState || "chips";
+			if (currentState === "sankey") {
+				goFinale(1, animate);
+				return;
+			}
+			tween?.kill();
+			clock.t = 0;
+			chart?.showTheme?.(currentState);
+		}
+
 		onResize(svg.parentElement, () => {
 			chart = build(svg);
-			chart?.draw(clock.t);
+			if (currentState === "sankey") {
+				chart?.draw(clock.t);
+			} else {
+				chart?.showTheme?.(currentState);
+			}
 		});
 
 		const section = svg.closest(".m-section");
@@ -225,11 +241,8 @@
 			owns: (swiper) => swiper.el.closest(".m-section") === section,
 			show(swiper, animate) {
 				const slide = swiper.slides[swiper.activeIndex];
-				if (slide?.dataset.topState !== "sankey") {
-					return;
-				}
 				const jump = Math.abs(swiper.activeIndex - (swiper.previousIndex ?? swiper.activeIndex)) > 1;
-				go(1, animate && !jump);
+				apply(slide?.dataset.topState, animate && !jump);
 			}
 		};
 	}
@@ -426,8 +439,11 @@
 		if (!svg || !build) {
 			return null;
 		}
+		const wideMedia = matchMedia("(min-width: 901px) and (min-aspect-ratio: 1/1)");
 		const infoEl = root.querySelector("[data-m-info]");
 		const nodeList = root.querySelector("[data-m-nodelist]");
+		const deskPrompt = root.querySelector("[data-m-nodes-prompt]");
+		const deskPanel = root.querySelector("[data-m-nodes-panel]");
 
 		let selection = null; // what onSelect last reported
 		let openStage = null; // the node list's expanded stage
@@ -446,7 +462,7 @@
 			pan.setWindow(stage - 2);
 		}
 
-		// --- selection: the info bar and the details drawer
+		// --- selection: the info bar, desktop sidebar panel, and the details drawer
 
 		function fillTitle(el, info) {
 			el.innerHTML = "";
@@ -462,6 +478,12 @@
 			root.classList.toggle("has-selection", Boolean(info));
 			root.style.setProperty("--m-stage-color", info ? `var(${info.stageVar})` : "var(--color-white)");
 			infoEl.hidden = !info;
+			if (deskPanel) {
+				deskPanel.classList.toggle("is-visible", Boolean(info));
+			}
+			if (deskPrompt) {
+				deskPrompt.setAttribute("aria-hidden", String(Boolean(info)));
+			}
 			drawers.toggles.details.hidden = !info;
 			if (!info) {
 				if (drawers.open() === "details") {
@@ -470,9 +492,18 @@
 				return;
 			}
 			root.querySelectorAll("[data-m-title]").forEach((el) => fillTitle(el, info));
-			root.querySelector("[data-m-value]").textContent = info.throughputText;
-			root.querySelector("[data-m-share]").textContent = info.shareText;
-			root.querySelector("[data-m-desc]").textContent = info.description || "";
+			root.querySelectorAll("[data-m-value]").forEach((el) => {
+				el.textContent = info.throughputText;
+			});
+			root.querySelectorAll("[data-m-desk-value]").forEach((el) => {
+				el.textContent = info.desktopThroughputText;
+			});
+			root.querySelectorAll("[data-m-share]").forEach((el) => {
+				el.textContent = info.shareText;
+			});
+			root.querySelectorAll("[data-m-desc]").forEach((el) => {
+				el.textContent = info.description || "";
+			});
 		}
 
 		// The node list: one row per lens, the open one showing its nodes as
@@ -522,6 +553,9 @@
 		}
 
 		onResize(pan.viewport, () => {
+			if (wideMedia.matches && drawers.open()) {
+				drawers.set(null);
+			}
 			const selectedId = chart.selectedId();
 			chart = build(svg, { onSelect });
 			if (selectedId) {
@@ -628,10 +662,13 @@
 		if (!svg || !impacts) {
 			return null;
 		}
+		const wideMedia = matchMedia("(min-width: 901px) and (min-aspect-ratio: 1/1)");
 		const infoEl = root.querySelector("[data-m-company]");
 		const companyList = root.querySelector("[data-m-companylist]");
-		const bar = root.querySelector("[data-m-company-bar]");
-		const more = root.querySelector("[data-m-company-more]");
+		const bars = [...root.querySelectorAll("[data-m-company-bar]")];
+		const nodes = [...root.querySelectorAll("[data-m-company-node]")];
+		const pcts = [...root.querySelectorAll("[data-m-company-pct]")];
+		const mores = [...root.querySelectorAll("[data-m-company-more]")];
 		const tabs = [...root.querySelectorAll("[data-m-tab]")];
 		const panels = Object.fromEntries(
 			[...root.querySelectorAll("[data-m-tab-panel]")].map((el) => [el.dataset.mTabPanel, el])
@@ -642,6 +679,19 @@
 				logo.hidden = true;
 			});
 		});
+
+		// Desktop sidebar card + stacked business-group accordion.
+		const deskPrompt = root.querySelector("[data-m-desk-prompt]");
+		const deskContent = root.querySelector("[data-m-desk-content]");
+		const deskBullets = root.querySelector("[data-m-desk-bullets]");
+		const deskOverview = root.querySelector("[data-m-desk-overview]");
+		const deskTabs = [...root.querySelectorAll("[data-m-desk-tab]")];
+		const deskPanels = Object.fromEntries(
+			[...root.querySelectorAll("[data-m-desk-panel]")].map((el) => [el.dataset.mDeskPanel, el])
+		);
+		const accordion = root.querySelector("[data-m-impacts-accordion]");
+		const accordionButtons = [];
+		const accordionGroups = new Map();
 
 		let selected =
 			themesModel.flatMap((theme) => theme.companies).find((company) => company.businessId === impacts.walkCompany) ||
@@ -669,11 +719,36 @@
 			}
 		}
 
+		function syncAccordion(openSelectedGroup = false) {
+			let selectedTheme = null;
+			accordionButtons.forEach(({ button, company, themeSlug }) => {
+				const isActive = company === selected;
+				button.classList.toggle("is-active", isActive);
+				button.setAttribute("aria-pressed", String(isActive));
+				if (isActive) {
+					selectedTheme = themeSlug;
+				}
+			});
+			if (openSelectedGroup && selectedTheme) {
+				const group = accordionGroups.get(selectedTheme);
+				if (group) {
+					group.open = true;
+				}
+			}
+		}
+
 		function fillInfo() {
 			const facts = chart.facts;
 			infoEl.hidden = !facts;
+			if (deskPrompt) {
+				deskPrompt.hidden = Boolean(facts);
+			}
+			if (deskContent) {
+				deskContent.hidden = !facts;
+			}
 			drawers.toggles.details.hidden = !facts;
 			root.classList.toggle("has-selection", Boolean(facts));
+			syncAccordion(false);
 			if (!facts) {
 				if (drawers.open() === "details") {
 					drawers.set(null);
@@ -687,20 +762,33 @@
 				logo.alt = siteCopy("mobile.explore.logoAlt", { company: selected.label });
 			});
 			const pct = facts.loading ? 0 : Math.round(facts.avoidedRatio * 100);
-			bar.style.setProperty("--impacts-node-color", `var(${facts.nodeStageVar})`);
-			bar.style.setProperty("--impacts-node-avoided-height", `${pct}%`);
-			bar.style.setProperty("--impacts-node-remaining-height", `${100 - pct}%`);
-			root.querySelector("[data-m-company-node]").textContent = facts.nodeLabelText;
-			root.querySelector("[data-m-company-pct]").textContent = facts.loading
-				? siteCopy("impacts.loading")
-				: facts.percentageText;
+			bars.forEach((bar) => {
+				bar.style.setProperty("--impacts-node-color", `var(${facts.nodeStageVar})`);
+				bar.style.setProperty("--impacts-node-avoided-height", `${pct}%`);
+				bar.style.setProperty("--impacts-node-remaining-height", `${100 - pct}%`);
+			});
+			nodes.forEach((el) => {
+				el.textContent = facts.nodeLabelText;
+			});
+			const pctText = facts.loading ? siteCopy("impacts.loading") : facts.percentageText;
+			pcts.forEach((el) => {
+				el.textContent = pctText;
+			});
 			root.querySelectorAll("[data-m-company-sentence]").forEach((el) => {
 				el.innerHTML = facts.sentenceHtml;
 			});
 			fillList(panels.analysis, selected.bullets);
 			fillList(panels.overview, selected.overview);
-			more.hidden = !selected.url;
-			more.href = selected.url || "#";
+			if (deskBullets) {
+				fillList(deskBullets, selected.bullets);
+			}
+			if (deskOverview) {
+				fillList(deskOverview, selected.overview);
+			}
+			mores.forEach((more) => {
+				more.hidden = !selected.url;
+				more.href = selected.url || "#";
+			});
 		}
 
 		// Authored copy that may carry inline markup, as on desktop's card.
@@ -726,7 +814,78 @@
 		tabs.forEach((tab) => tab.addEventListener("click", () => setTab(tab.dataset.mTab)));
 		setTab("analysis");
 
-		// The company list: one group per theme, in its colour.
+		function setDeskTab(id) {
+			deskTabs.forEach((tab) => {
+				const active = tab.dataset.mDeskTab === id;
+				tab.classList.toggle("is-active", active);
+				tab.setAttribute("aria-selected", String(active));
+			});
+			Object.entries(deskPanels).forEach(([key, el]) => {
+				el.hidden = key !== id;
+			});
+		}
+		deskTabs.forEach((tab) => tab.addEventListener("click", () => setDeskTab(tab.dataset.mDeskTab)));
+		setDeskTab("avoided");
+
+		// Desktop stacked expand/collapse accordion of business groups, pre-opened
+		// on Fervo's group (clean energy generation). Uses native exclusive
+		// <details name="..."> with a feature-detected toggle fallback.
+		if (accordion) {
+			accordion.innerHTML = "";
+			themesModel.forEach((theme) => {
+				const details = document.createElement("details");
+				details.className = "m-impacts-accordion__group";
+				details.setAttribute("name", "impacts-theme-group");
+				details.dataset.theme = theme.slug;
+				details.style.setProperty("--m-theme-color", `var(${THEME_COLOR_VARS[theme.slug] || "--color-white"})`);
+				if (theme.companies.includes(selected)) {
+					details.open = true;
+				}
+
+				const summary = document.createElement("summary");
+				summary.className = "m-impacts-accordion__summary";
+				const label = document.createElement("span");
+				label.textContent = theme.label;
+				summary.append(label);
+
+				const list = document.createElement("ul");
+				list.className = "m-impacts-accordion__list";
+				theme.companies.forEach((company) => {
+					const item = document.createElement("li");
+					const button = document.createElement("button");
+					button.type = "button";
+					button.className = "impacts-businesses__company";
+					button.textContent = company.label;
+					button.addEventListener("click", () => {
+						select(company === selected ? null : company);
+					});
+					item.append(button);
+					list.append(item);
+					accordionButtons.push({ button, company, themeSlug: theme.slug });
+				});
+
+				details.append(summary, list);
+				accordion.append(details);
+				accordionGroups.set(theme.slug, details);
+			});
+
+			if (!Object.hasOwn(HTMLDetailsElement.prototype, "name")) {
+				accordion.addEventListener("toggle", (event) => {
+					const details = event.target;
+					if (!(details instanceof HTMLDetailsElement) || !details.open || !details.hasAttribute("name")) {
+						return;
+					}
+					const name = CSS.escape(details.getAttribute("name"));
+					accordion.querySelectorAll(`details[name="${name}"]`).forEach((other) => {
+						if (other !== details) {
+							other.open = false;
+						}
+					});
+				}, { capture: true });
+			}
+		}
+
+		// The company list: one group per theme, in its colour (mobile drawer).
 		function fillCompanyList() {
 			companyList.innerHTML = "";
 			themesModel.forEach((theme) => {
@@ -761,6 +920,10 @@
 		// The first build has no avoided data: it can't carve yet.
 		impacts.ready.then(() => select(selected, false));
 		onResize(pan.viewport, () => {
+			if (wideMedia.matches && drawers.open()) {
+				drawers.set(null);
+			}
+			syncAccordion(wideMedia.matches);
 			chart = impacts.explore(svg, { company: selected });
 			pan.apply(false);
 		});
@@ -770,43 +933,41 @@
 		};
 	}
 
-	// --- Chapter bar
-	//
-	// The desktop .bottom-sticky-nav markup, restyled by mobile.css into a
-	// top bar: one segment per chapter, the active one expanded to show its
-	// title. Its "intro" segment is the site-title label.
+	// --- Desktop lightbulb tooltip (visible on Chapter 3 walk & explorer)
 
-	function setupChapterBar(mobileSections) {
-		const nav = document.querySelector(".bottom-sticky-nav");
-		if (!nav) {
+	function setupTechImpactsTooltip() {
+		const el = document.querySelector(".tech_impacts_tooltip");
+		const button = el?.querySelector("button");
+		const zones = [...document.querySelectorAll("[data-m-impacts-tooltip-zone]")];
+		if (!el || !button || !zones.length) {
 			return;
 		}
-		nav.classList.add("is-visible");
-		const label = nav.querySelector(".bottom-sticky-nav__item--label");
-		if (label) {
-			label.dataset.navGroup = "intro";
-			label.setAttribute("role", "button");
-			label.tabIndex = 0;
-		}
-		const items = [...nav.querySelectorAll("[data-nav-group]")];
-		const blocks = [...document.querySelectorAll("#m-app [data-chapter]")];
+		const close = () => {
+			el.classList.remove("is-open");
+			button.setAttribute("aria-expanded", "false");
+		};
+		button.addEventListener("click", (event) => {
+			event.stopPropagation();
+			const isOpen = el.classList.toggle("is-open");
+			button.setAttribute("aria-expanded", String(isOpen));
+		});
+		document.addEventListener("click", (event) => {
+			if (el.classList.contains("is-open") && !el.contains(event.target)) {
+				close();
+			}
+		});
 
-		// The chapter on screen: whichever block covers the middle of the viewport.
-		let current = null;
-		function update() {
+		const update = () => {
 			const middle = window.innerHeight / 2;
-			const block = blocks.find((el) => {
-				const { top, bottom } = el.getBoundingClientRect();
+			const active = zones.some((zone) => {
+				const { top, bottom } = zone.getBoundingClientRect();
 				return top <= middle && bottom > middle;
 			});
-			const chapter = block ? block.dataset.chapter : current;
-			if (chapter === current) {
-				return;
+			el.classList.toggle("is-visible", active);
+			if (!active) {
+				close();
 			}
-			current = chapter;
-			items.forEach((item) => item.classList.toggle("is-active", item.dataset.navGroup === chapter));
-		}
-
+		};
 		let rafPending = false;
 		window.addEventListener("scroll", () => {
 			if (rafPending) {
@@ -819,6 +980,174 @@
 			});
 		}, { passive: true });
 		window.addEventListener("resize", update);
+		update();
+	}
+
+	// --- Chapter bar
+	//
+	// Top navigation bar: on <= 900px, one collapsible segment per chapter /
+	// explore section with the active one expanded; on > 900px, full-width bar
+	// with a 3px white scroll-progress bar synced to each segment directly
+	// beneath ul.bottom-sticky-nav__list.
+
+	function setupChapterBar(mobileSections) {
+		const nav = document.querySelector(".bottom-sticky-nav");
+		if (!nav) {
+			return;
+		}
+		nav.classList.add("is-visible");
+		const list = nav.querySelector(".bottom-sticky-nav__list");
+		const progressEl = nav.querySelector(".bottom-sticky-nav__progress");
+		const label = nav.querySelector(".bottom-sticky-nav__item--label");
+		if (label) {
+			label.dataset.navGroup = "intro";
+			label.setAttribute("role", "button");
+			label.tabIndex = 0;
+		}
+		const items = [...nav.querySelectorAll("[data-nav-group]")];
+		const blocks = [...document.querySelectorAll("#m-app [data-chapter]")];
+		const swiperByEl = new Map(mobileSections.sections.map(({ el, swiper }) => [el, swiper]));
+
+		let listWidth = 0;
+		const segmentBounds = new Map();
+
+		function measureSegments() {
+			if (!list) {
+				return;
+			}
+			const listRect = list.getBoundingClientRect();
+			listWidth = listRect.width;
+			segmentBounds.clear();
+			items.forEach((item) => {
+				const li = item.closest("li") || item;
+				const rect = li.getBoundingClientRect();
+				segmentBounds.set(item.dataset.navGroup, {
+					left: rect.left - listRect.left,
+					width: rect.width
+				});
+			});
+		}
+
+		// Maps the current slide / scroll position into a 0..1 fraction of the nav
+		// bar width, synced to the bounds of each chapter's own nav segment.
+		function computeNavProgress() {
+			if (!progressEl || !listWidth || !blocks.length) {
+				return 0;
+			}
+
+			const vh = Math.max(window.innerHeight, 1);
+			const scrollY = window.scrollY;
+			const maxScroll = Math.max(document.documentElement.scrollHeight - vh, 0);
+
+			const meta = blocks.map((el) => {
+				const top = el.getBoundingClientRect().top + scrollY;
+				const swiper = swiperByEl.get(el) || null;
+				const units = swiper
+					? Math.max(1, swiper.slides.length)
+					: Math.max(1, Math.max(maxScroll - top, 0) / vh);
+				return { el, chapter: el.dataset.chapter, top, swiper, units, offset: 0 };
+			});
+
+			const chapterTotals = new Map();
+			meta.forEach((entry) => {
+				const prev = chapterTotals.get(entry.chapter) || 0;
+				entry.offset = prev;
+				chapterTotals.set(entry.chapter, prev + entry.units);
+			});
+
+			const navPos = (entry, localUnits) => {
+				const seg = segmentBounds.get(entry.chapter);
+				const total = chapterTotals.get(entry.chapter) || 1;
+				if (!seg) {
+					return 0;
+				}
+				const frac = Math.min(Math.max((entry.offset + localUnits) / total, 0), 1);
+				return Math.min(Math.max((seg.left + seg.width * frac) / listWidth, 0), 1);
+			};
+
+			const currentPosFor = (entry, useScrollForFree) => {
+				if (entry.swiper) {
+					return navPos(entry, entry.swiper.activeIndex);
+				}
+				if (!useScrollForFree) {
+					return navPos(entry, 0);
+				}
+				const span = Math.max(maxScroll - entry.top, 0);
+				const frac = span > 0 ? Math.min(Math.max((scrollY - entry.top) / span, 0), 1) : 1;
+				return navPos(entry, frac * entry.units);
+			};
+
+			if (scrollY <= meta[0].top) {
+				return currentPosFor(meta[0], true);
+			}
+
+			const last = meta[meta.length - 1];
+			if (scrollY >= last.top) {
+				return currentPosFor(last, true);
+			}
+
+			for (let i = 0; i < meta.length - 1; i++) {
+				const a = meta[i];
+				const b = meta[i + 1];
+				if (scrollY >= a.top && scrollY < b.top) {
+					const span = Math.max(b.top - a.top, 1);
+					const t = Math.min(Math.max((scrollY - a.top) / span, 0), 1);
+					const posA = currentPosFor(a, true);
+					const posB = currentPosFor(b, false);
+					return posA + (posB - posA) * t;
+				}
+			}
+
+			return 0;
+		}
+
+		// The chapter on screen: whichever block covers the middle of the viewport.
+		let current = null;
+		function update() {
+			const middle = window.innerHeight / 2;
+			const block = blocks.find((el) => {
+				const { top, bottom } = el.getBoundingClientRect();
+				return top <= middle && bottom > middle;
+			});
+			const chapter = block ? block.dataset.chapter : current;
+			if (chapter !== current) {
+				current = chapter;
+				items.forEach((item) => item.classList.toggle("is-active", item.dataset.navGroup === chapter));
+			}
+
+			if (progressEl && listWidth > 0) {
+				progressEl.style.setProperty("--nav-progress", computeNavProgress().toFixed(5));
+			}
+		}
+
+		let rafPending = false;
+		const scheduleUpdate = () => {
+			if (rafPending) {
+				return;
+			}
+			rafPending = true;
+			requestAnimationFrame(() => {
+				rafPending = false;
+				update();
+			});
+		};
+
+		window.addEventListener("scroll", scheduleUpdate, { passive: true });
+		window.addEventListener("resize", () => {
+			measureSegments();
+			update();
+		});
+		if (document.fonts?.ready) {
+			document.fonts.ready.then(() => {
+				measureSegments();
+				update();
+			});
+		}
+		mobileSections.sections.forEach(({ swiper }) => {
+			swiper.on("slideChange", scheduleUpdate);
+		});
+
+		measureSegments();
 		update();
 
 		items.forEach((item) => {
@@ -883,6 +1212,7 @@
 		];
 
 		setupChapterBar(mobileSections);
+		setupTechImpactsTooltip();
 		document.querySelector("[data-m-hero-scroll]")?.addEventListener("click", () => {
 			mobileSections.sections[0]?.swiper?.slideNext();
 		});

@@ -266,6 +266,26 @@ phone layout.
   `200px` logo, horizontal 3-line headline (`Real World / Climate Impact / At Scale`), the
   branded `SCROLL` cue with Capricorn's downward-pointing "A", and root desktop's `615px` intro
   measure and `800px` 3-column chapter cards with white blurbs and italic note.
+- **Chapter 1 Node Explorer matches root desktop.** On wide landscape screens,
+  `[data-m-explore="nodes"]` uses a 2-column grid (left detail column / right full 7-stage Sankey):
+  the left column shows the click prompt until a node is selected, then switches to the selected
+  node's stage/name title, description, bordered Gt throughput callout, and stage share; the right
+  column fits all 7 lenses of the interactive Sankey with desktop node widths and centered stage
+  headers. Phones keep the panned chart, bottom info bar, and drawers.
+- **Chapter 2 Themes matches root desktop.** On wide landscape screens, `.m-themes-desktop` shows
+  the persistent left column (`.themes-lead`, active theme blurb / `.themes-finale-lead`, and
+  3-column `.themes-roster`) while the live Themes Sankey stays visible on the right across every
+  slide — lighting each theme's nodes at full opacity (unlit nodes at `0.25`) before running the
+  full-chain finale animation in sync with the 3-column roster. Phones keep the stacked chip list
+  and gray-to-color finale.
+- **Chapter 3 Company Explorer matches root desktop (with stacked accordion).** On wide landscape
+  screens, `[data-m-explore="companies"]` uses a 2-column grid (`36%` sidebar / `64%` chart): the
+  left column shows the live tabbed company card (`avoided emissions`, `analysis details`,
+  `company overview`) above a stacked expand/collapse accordion of business groups (`<details
+  name="impacts-theme-group">`) pre-opened on Fervo Energy's group with Fervo pre-selected; the
+  right column fits all 7 lenses of the carved Impacts Sankey above the estimate disclaimer notice,
+  and `.tech_impacts_tooltip` appears bottom-left throughout Chapter 3's walk and explorer. Phones
+  keep the panned chart and bottom drawers.
 - **Type scales up** from the phone sizes with `clamp()`. Running text keeps a readable measure.
 - **Explore drawers open as a right-hand panel**, `min(440px, 40%)` wide. The chart stays
   visible beside it, and locking works as on the phone.

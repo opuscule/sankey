@@ -26,24 +26,30 @@ html {
 .bottom-sticky-nav {
 	bottom: auto;
 	top: 0;
-	height: var(--m-bar-h);
+	flex-direction: column;
+	height: auto;
 	transform: none;
 	transition: none;
 }
 
-.bottom-sticky-nav__list::after {
-	display: none; /* desktop's scroll-progress tint */
+.bottom-sticky-nav__list {
+	height: var(--m-bar-h);
 }
 
-/* Phones: the collapsing bar. Desktop (wider than 900px) keeps desktop's
-   bar from styles.css instead -- four equal chapter segments with their
-   titles always showing -- see the block after this one. */
+/* Phones: the collapsing bar (no progress bar below <= 900px). Desktop (wider
+   than 900px) keeps desktop's bar from styles.css instead -- equal chapter
+   segments, content-width Explore links & logo, plus the 3px progress bar. */
 @media (max-width: 900px) {
+	.bottom-sticky-nav__progress {
+		display: none;
+	}
+
 	/* Until chapter tracking starts, the intro fills the bar from first paint.
-	   Inactive chapters are fixed squares; the active one takes the rest. */
+	   Inactive segments collapse to compact squares; the active one takes the rest. */
 	.bottom-sticky-nav__list > li,
-	.bottom-sticky-nav__list > li.bottom-sticky-nav__item--label {
-		flex: 0 0 var(--m-bar-h);
+	.bottom-sticky-nav__list > li.bottom-sticky-nav__item--label,
+	.bottom-sticky-nav__list > li.bottom-sticky-nav__li--explore {
+		flex: 0 0 clamp(24px, 7.5vw, var(--m-bar-h));
 		min-width: 0;
 		overflow: hidden;
 		transition: none;
@@ -54,6 +60,7 @@ html {
 	}
 
 	.bottom-sticky-nav__list > li:has(> .is-active),
+	.bottom-sticky-nav__list > li.bottom-sticky-nav__li--explore:has(> .is-active),
 	.bottom-sticky-nav__list > li.bottom-sticky-nav__item--label.is-active,
 	.bottom-sticky-nav__list:not(:has(.is-active)) > li.bottom-sticky-nav__item--label {
 		flex: 1 1 auto;
@@ -64,6 +71,7 @@ html {
 	.bottom-sticky-nav__list > li > a.bottom-sticky-nav__item {
 		min-width: 0;
 		overflow: hidden;
+		text-overflow: ellipsis;
 	}
 
 	.bottom-sticky-nav__item {
@@ -81,7 +89,6 @@ html {
 	.bottom-sticky-nav__item.is-active,
 	.bottom-sticky-nav__list:not(:has(.is-active)) > li.bottom-sticky-nav__item--label {
 		color: var(--color-dark);
-		text-shadow: none;
 	}
 
 	.bottom-sticky-nav__item[data-nav-group="conclusion"].is-active {
@@ -89,19 +96,20 @@ html {
 	}
 
 	.bottom-sticky-nav__list > li.bottom-sticky-nav__item--label {
-		font-size: 11px;
-		font-weight: 700;
-		line-height: 1.05;
-		white-space: normal;
-		text-wrap: balance;
+		justify-content: center;
+		padding: 0 6px;
 		cursor: pointer;
+	}
+
+	.bottom-sticky-nav__item--label svg {
+		height: 16px;
+		width: auto;
 	}
 }
 
-/* Desktop: styles.css's bar (equal segments, dark titles, the site title
-   sized to fit), at the carousel's bar height. The conclusion's title stays
-   white on its blue, as on the old desktop build (styles.css gates that rule
-   to the old build's view). */
+/* Desktop: styles.css's bar (equal chapter segments, content-width logo &
+   Explore links, dark titles, white Conclusion title), at the carousel's bar
+   height, with the 3px white scroll progress bar directly beneath the list. */
 @media (min-width: 901px) {
 	.bottom-sticky-nav__item[data-nav-group="conclusion"] {
 		color: var(--color-white);
@@ -112,10 +120,10 @@ html {
 		cursor: pointer;
 	}
 
-	/* Equal segments at every desktop width: a long title can't widen its
-	   segment (styles.css lets nowrap text do that below ~1300px); it
-	   tightens its padding and, if it still doesn't fit, ends in an ellipsis. */
-	.bottom-sticky-nav__list > li:not(.bottom-sticky-nav__item--label) {
+	/* Equal chapter segments at every desktop width: a long title can't widen
+	   its segment; it tightens its padding and, if it still doesn't fit, ends
+	   in an ellipsis. Logo and Explore links stay content-width (flex: 0 0 auto). */
+	.bottom-sticky-nav__list > li:not(.bottom-sticky-nav__item--label):not(.bottom-sticky-nav__li--explore) {
 		min-width: 0;
 	}
 
@@ -453,6 +461,12 @@ html {
 	container-type: size;
 }
 
+/* Desktop left column (lead + active blurb + 3-column roster): hidden on
+   phones and portrait tablets, shown in the wide landscape block below. */
+.m-themes-desktop {
+	display: none;
+}
+
 .m-chips {
 	display: flex;
 	flex-direction: column;
@@ -653,6 +667,14 @@ html {
 	fill: none;
 	stroke: #d4ecff;
 	stroke-width: 1.6;
+}
+
+/* Desktop-only Chapter 1/3 sidebars and disclaimer notice: hidden on phones and
+   portrait tablets, revealed in the wide landscape block below. */
+.m-nodes-sidebar,
+.m-impacts-sidebar,
+.m-impacts-notice {
+	display: none;
 }
 
 /* --- Explore mode (pages 15-21, 38-41) ---------------------------------- */
@@ -1569,8 +1591,66 @@ html {
 		font-size: 16px;
 	}
 
+	/* Chapter 2 themes (desktop): root desktop's persistent left column
+	   (lead + active blurb + 3-column roster) beside the live Themes Sankey. */
+	.m-themes-desktop {
+		box-sizing: border-box;
+		display: flex;
+		inset: 0 auto 0 0;
+		padding: calc(var(--m-bar-h) + 4dvh) 2vw 4dvh 4vw;
+		pointer-events: none;
+		position: absolute;
+		width: calc(100% - var(--split-right));
+		z-index: 2;
+	}
+
+	.m-themes-desktop .themes-copy {
+		padding: 0;
+		width: 100%;
+	}
+
+	.m-themes-desktop .themes-lead {
+		transition: opacity 320ms ease;
+	}
+
+	.m-themes-desktop .themes-roster {
+		gap: clamp(0.6rem, 1vw, 1rem);
+	}
+
+	[data-m-themes] .split-slide-content {
+		visibility: hidden;
+	}
+
+	[data-m-themes] .m-chips {
+		display: none;
+	}
+
+	[data-m-themes] .m-finale {
+		opacity: 1;
+	}
+
 	.m-finale .sankey-links {
 		opacity: 1;
+	}
+
+	/* Desktop retains root's original stage-color + node-opacity animation
+	   (no gray #808080 mix override). */
+	.m-finale .sankey-node rect {
+		fill: currentColor;
+		opacity: 0.6;
+	}
+
+	.m-finale .sankey-node.is-selected rect {
+		opacity: 1;
+		stroke: none;
+	}
+
+	[data-m-themes]:not([data-top-state="sankey"]) .m-finale .sankey-node {
+		transition: opacity 0.35s ease;
+	}
+
+	[data-m-themes][data-top-state="sankey"] .m-finale .sankey-node {
+		transition: none;
 	}
 
 	.m-finale .sankey-node text {
@@ -1582,11 +1662,6 @@ html {
 		opacity: 1;
 	}
 
-	/* Chapter 2 company lists: the size container is now the right column. */
-	.m-chips {
-		font-size: min(22px, 3.4cqh, 3.2cqw);
-	}
-
 	/* Chapter 3 walk node: sized for the right column. */
 	.m-walk__bar.impacts-node-visual__bar {
 		height: 160px;
@@ -1596,6 +1671,301 @@ html {
 
 	.m-walk__name { font-size: clamp(1rem, 0.85rem + 0.4vw, 1.375rem); }
 	.m-walk__pct { font-size: clamp(1.625rem, 1.1rem + 1vw, 2.375rem); }
+
+	/* Chapter 1 node explorer (desktop): matches root desktop's .sankey-layout --
+	   selected node panel (or click prompt) vertically centered on the left,
+	   full 7-stage interactive Sankey on the right. */
+	[data-m-explore="nodes"] {
+		align-items: center;
+		box-sizing: border-box;
+		column-gap: 4%;
+		display: grid;
+		grid-template-columns: minmax(260px, 32%) minmax(0, 64%);
+		height: 100%;
+		justify-content: center;
+		padding: 0 4vw;
+	}
+
+	[data-m-explore="nodes"] .m-lensnav,
+	[data-m-explore="nodes"] .m-explore__info,
+	[data-m-explore="nodes"] .m-explore__bar,
+	[data-m-explore="nodes"] .m-drawer {
+		display: none;
+	}
+
+	.m-nodes-sidebar {
+		align-items: center;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		min-height: 0;
+		width: 100%;
+	}
+
+	.m-nodes-prompt {
+		grid-area: 1 / 1;
+		opacity: 1;
+		transition: opacity 0.35s ease;
+	}
+
+	[data-m-explore="nodes"].has-selection .m-nodes-prompt {
+		opacity: 0;
+		pointer-events: none;
+		visibility: hidden;
+	}
+
+	.m-nodes-prompt .sankey-snippet {
+		font-size: clamp(1.25rem, 0.9rem + 0.55vw, 1.5rem);
+		line-height: 1.3;
+	}
+
+	.m-nodes-panel.is-visible {
+		pointer-events: auto;
+	}
+
+	.m-nodes-panel .node-panel__title {
+		color: var(--m-stage-color);
+	}
+
+	.m-nodes-panel .node-panel__title strong {
+		font-weight: 700;
+	}
+
+	[data-m-explore="nodes"] .m-explore__chart {
+		height: min(78dvh, calc(100% - 8dvh));
+		min-height: min(560px, calc(100% - 4dvh));
+		overflow: visible;
+		width: 100%;
+	}
+
+	[data-m-explore="nodes"] .m-explore__svg .stage-header {
+		font-size: 1rem;
+	}
+
+	[data-m-explore="nodes"] .m-explore__svg .sankey-node text {
+		font-size: 11px;
+	}
+
+	[data-m-explore="nodes"] .m-explore__svg .sankey-node.is-faded {
+		opacity: 0.08;
+	}
+
+	[data-m-explore="nodes"] .m-explore__svg .sankey-link.is-faded {
+		opacity: 0.03;
+	}
+
+	/* Chapter 3 company explorer (desktop): matches root desktop's 2-column
+	   layout -- tabbed company card + stacked business-group accordion on the
+	   left (36%), full 7-stage Impacts Sankey + estimate notice on the right
+	   (64%), plus the bottom-left lightbulb tooltip. */
+	.tech_impacts_tooltip {
+		display: block;
+	}
+
+	.tech_impacts_tooltip__content {
+		background: rgb(0 0 0 / 0.88);
+	}
+
+	[data-m-explore="companies"] {
+		display: grid;
+		grid-template-areas:
+			"sidebar chart"
+			"sidebar notice";
+		grid-template-columns: calc(100% - 64%) 64%;
+		grid-template-rows: minmax(0, 1fr) auto;
+		height: 100%;
+	}
+
+	[data-m-explore="companies"] .m-lensnav,
+	[data-m-explore="companies"] .m-company,
+	[data-m-explore="companies"] .m-explore__bar,
+	[data-m-explore="companies"] .m-drawer {
+		display: none;
+	}
+
+	.m-impacts-sidebar {
+		box-sizing: border-box;
+		display: grid;
+		grid-area: sidebar;
+		grid-template-rows: minmax(0, 1fr) auto;
+		min-height: 0;
+		padding: 4dvh 2vw 58px 4vw;
+		row-gap: 1.5rem;
+	}
+
+	.m-impacts-card {
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+	}
+
+	.m-impacts-card .impacts-company-card__prompt {
+		align-items: flex-end;
+		display: flex;
+		height: 100%;
+	}
+
+	.m-impacts-card .impacts-company-card__prompt[hidden] {
+		display: none;
+	}
+
+	.m-impacts-card .impacts-company-card__prompt p {
+		font-size: 24px;
+		font-weight: 400;
+		line-height: 1.3;
+		margin: 0;
+	}
+
+	.m-impacts-card .impacts-company-card__content {
+		gap: 1.15rem;
+		min-height: 0;
+	}
+
+	.m-impacts-card .impacts-company-card__body {
+		gap: 1.15rem;
+	}
+
+	.m-impacts-card .impacts-company-card__logo {
+		max-height: 46px;
+		max-width: 140px;
+		object-fit: contain;
+		object-position: left center;
+	}
+
+	.m-impacts-card .impacts-company-card__logo[hidden] {
+		display: none;
+	}
+
+	.m-impacts-card .impacts-tabs__panels {
+		overflow-y: auto;
+		overscroll-behavior: contain;
+	}
+
+	/* Stacked business-group accordion (native <details name="...">). */
+	.m-impacts-accordion {
+		border-top: 1px solid var(--color-white);
+		display: flex;
+		flex-direction: column;
+		gap: 0.25rem;
+		padding-top: 0.75rem;
+	}
+
+	.m-impacts-accordion__summary {
+		align-items: center;
+		border-bottom: 1px solid color-mix(in srgb, var(--m-theme-color) 35%, transparent);
+		color: rgb(255 255 255 / 0.6);
+		cursor: pointer;
+		display: flex;
+		font-size: 0.8rem;
+		font-weight: 700;
+		gap: 0.6rem;
+		letter-spacing: 0.02em;
+		line-height: 1.25;
+		list-style: none;
+		padding: 0.48rem 0;
+		transition: color 0.2s ease, border-color 0.2s ease;
+	}
+
+	.m-impacts-accordion__summary::-webkit-details-marker {
+		display: none;
+	}
+
+	/* Custom chevron right before the group label (rotates on open). */
+	.m-impacts-accordion__summary::before {
+		border-bottom: 1.5px solid var(--m-theme-color);
+		border-right: 1.5px solid var(--m-theme-color);
+		content: "";
+		flex-shrink: 0;
+		height: 6px;
+		margin-inline-start: 2px;
+		rotate: -45deg;
+		width: 6px;
+	}
+
+	.m-impacts-accordion__group[open] > .m-impacts-accordion__summary {
+		border-bottom-color: var(--m-theme-color);
+		color: var(--color-white);
+	}
+
+	.m-impacts-accordion__group[open] > .m-impacts-accordion__summary::before {
+		rotate: 45deg;
+	}
+
+	.m-impacts-accordion__summary:hover {
+		color: var(--color-white);
+	}
+
+	.m-impacts-accordion__group::details-content {
+		contain: layout;
+		interpolate-size: allow-keywords;
+		overflow: clip;
+	}
+
+	.m-impacts-accordion__group:not([open])::details-content {
+		block-size: 0;
+	}
+
+	@media (prefers-reduced-motion: no-preference) {
+		.m-impacts-accordion__summary::before {
+			transition: rotate 0.2s ease;
+		}
+
+		.m-impacts-accordion__group::details-content {
+			transition: block-size 0.28s ease-in-out, content-visibility 0.28s ease-in-out, display 0.28s ease-in-out;
+			transition-behavior: allow-discrete;
+		}
+	}
+
+	.m-impacts-accordion__list {
+		column-gap: 1rem;
+		display: grid;
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+		list-style: none;
+		margin: 0;
+		padding: 0.6rem 0 0.45rem 1.1rem;
+		row-gap: 0.28rem;
+	}
+
+	.m-impacts-accordion .impacts-businesses__company {
+		color: rgb(255 255 255 / 0.48);
+		font-size: clamp(0.76rem, 0.85vw, 0.9rem);
+		line-height: 1.3;
+		padding: 0.14rem 0;
+	}
+
+	.m-impacts-accordion .impacts-businesses__company:hover,
+	.m-impacts-accordion .impacts-businesses__company:focus-visible {
+		color: rgb(255 255 255 / 0.88);
+	}
+
+	.m-impacts-accordion .impacts-businesses__company.is-active {
+		color: var(--color-white);
+		font-weight: 700;
+	}
+
+	[data-m-explore="companies"] .m-explore__chart {
+		grid-area: chart;
+		margin: 4dvh 4vw 0.75rem 2vw;
+		overflow: visible;
+	}
+
+	[data-m-explore="companies"] .m-explore__svg .stage-header {
+		font-size: 1rem;
+	}
+
+	[data-m-explore="companies"] .m-explore__svg .sankey-node text {
+		font-size: 11px;
+	}
+
+	.m-impacts-notice {
+		color: rgba(244, 250, 255, 0.7);
+		display: block;
+		font-size: 12px;
+		grid-area: notice;
+		line-height: 1.35;
+		margin: 0;
+		padding: 0 max(4vw, 84px) 22px 2vw;
+		text-wrap: pretty;
+	}
 
 	/* Explore: the drawers open as a panel on the right; the chart stays
 	   visible beside it. */
