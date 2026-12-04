@@ -6445,7 +6445,7 @@
 		return { lensesOnScreen, columnGap };
 	}
 
-	function renderExploreChart(svgEl, { onSelect, compact = true } = {}) {
+	function renderExploreChart(svgEl, { onSelect, compact = true, interactive = true, idPrefix = "mx-" } = {}) {
 		const frame = svgEl.parentElement.getBoundingClientRect();
 		const viewW = Math.max(280, Math.floor(frame.width));
 		const height = Math.max(360, Math.floor(frame.height));
@@ -6461,7 +6461,7 @@
 		const left = padX;
 		const right = compact ? left + 6 * columnGap + nodeW : viewW - padX;
 		const width = compact ? right + padX : viewW;
-		const gradientId = (sourceStage, targetStage) => `mx-${linkGradientId(sourceStage, targetStage)}`;
+		const gradientId = (sourceStage, targetStage) => `${idPrefix}${linkGradientId(sourceStage, targetStage)}`;
 
 		const svg = d3.select(svgEl);
 		svg.selectAll("*").remove();
@@ -6529,11 +6529,13 @@
 			.data(graph.nodes, (d) => d.id)
 			.join("g")
 			.attr("class", (d) => `sankey-node stage-${d.stage}`)
-			.attr("transform", (d) => `translate(${d.x0},${d.y0})`)
-			.on("click", (event, d) => {
+			.attr("transform", (d) => `translate(${d.x0},${d.y0})`);
+		if (interactive) {
+			nodeSelection.on("click", (event, d) => {
 				event.stopPropagation();
 				select(selectedId === d.id ? null : d.id);
 			});
+		}
 
 		// Emissions sits at the right edge, so its labels read leftward.
 		const labelsLeft = (d) => d.stage === 7;
@@ -6547,14 +6549,16 @@
 			.attr("text-anchor", (d) => (labelsLeft(d) ? "end" : "start"))
 			.text((d) => d.label);
 		wrapNodeLabels(labels, labelW);
-		// Most nodes are a few px tall: the tap target is the node plus its label.
-		nodeSelection
-			.append("rect")
-			.attr("class", "m-explore__hit")
-			.attr("x", (d) => (labelsLeft(d) ? -labelW - 6 : 0))
-			.attr("y", (d) => Math.min(0, nodeH(d) / 2 - 12))
-			.attr("width", nodeW + labelW + 6)
-			.attr("height", (d) => Math.max(nodeH(d), 24));
+		if (interactive) {
+			// Most nodes are a few px tall: the tap target is the node plus its label.
+			nodeSelection
+				.append("rect")
+				.attr("class", "m-explore__hit")
+				.attr("x", (d) => (labelsLeft(d) ? -labelW - 6 : 0))
+				.attr("y", (d) => Math.min(0, nodeH(d) / 2 - 12))
+				.attr("width", nodeW + labelW + 6)
+				.attr("height", (d) => Math.max(nodeH(d), 24));
+		}
 
 		const headersGroup = svg.append("g").attr("class", "sankey-stage-headers");
 		if (compact) {
@@ -6572,11 +6576,13 @@
 			renderStageHeaders(headersGroup, graph, top - 26);
 		}
 
-		svg.on("click", () => {
-			if (selectedId) {
-				select(null);
-			}
-		});
+		if (interactive) {
+			svg.on("click", () => {
+				if (selectedId) {
+					select(null);
+				}
+			});
+		}
 
 		const rendered = { nodeSelection, linkSelection, graph, chainGroup, gradientId };
 
@@ -6636,7 +6642,7 @@
 	// there's no company (or no data for it). Nodes aren't tappable: companies
 	// are picked from the company list. Returns what mobile.js pans and fills
 	// the info bar with.
-	function renderImpactsExploreChart(svgEl, { company = null, compact = true } = {}) {
+	function renderImpactsExploreChart(svgEl, { company = null, compact = true, idPrefix = "mi-" } = {}) {
 		const frame = svgEl.parentElement.getBoundingClientRect();
 		const viewW = Math.max(280, Math.floor(frame.width));
 		const height = Math.max(360, Math.floor(frame.height));
@@ -6646,11 +6652,11 @@
 		const { lensesOnScreen, columnGap } = compact
 			? exploreColumns(viewW, padX, nodeW)
 			: { lensesOnScreen: 7, columnGap: Math.floor((viewW - 2 * padX - nodeW) / 6) };
-		const top = compact ? 30 : gtScale.gtToY(gtScale.layoutGt);
-		const bottom = compact ? height - 6 : gtScale.axisBottom;
+		const top = compact ? 30 : 34;
+		const bottom = compact ? height - 6 : height - 10;
 		const width = compact ? padX + 6 * columnGap + nodeW + padX : viewW;
 		const scaleFactor = compact ? 1 : gtScale.scaleFactor;
-		const gradientId = (sourceStage, targetStage) => `mi-${linkGradientId(sourceStage, targetStage)}`;
+		const gradientId = (sourceStage, targetStage) => `${idPrefix}${linkGradientId(sourceStage, targetStage)}`;
 
 		const scenarioKey = resolveScenarioRequest(IMPACTS_SCENARIO_ID).resolvedScenarioKey;
 		const built = buildGraph(state.initData, state.baselinesData, scenarioKey);
@@ -6832,7 +6838,9 @@
 				.attr("fill", ([stage]) => `var(${stageColorVars[stage]})`)
 				.text(([stage]) => STAGE_META[stage].label);
 		} else {
-			renderStageHeaders(headersGroup, graph, 24);
+			const minNodeY = d3.min(graph.nodes, (node) => node.y0);
+			const headerY = Number.isFinite(minNodeY) ? Math.max(16, minNodeY - 16) : 18;
+			renderStageHeaders(headersGroup, graph, headerY);
 		}
 
 		const focusNode = graph.nodes.find((node) => node.id === state.portfolioBusinessNodeMap.get(businessId));

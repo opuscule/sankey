@@ -637,12 +637,12 @@
 			}
 
 			.node-panel__throughput {
-				color: var(--color-emissions);
+				background-color: var(--color-emissions);
+				color: var(--color-white);
 				font-size: 18px;
 				font-weight: 600;
 				letter-spacing: -0.02em;
 				line-height: 1;
-				border: 1px solid var(--color-emissions);
 				padding: 0.75rem 1rem 0.5rem;
 				width: fit-content;
 				margin-bottom: 0.25rem;
@@ -2228,6 +2228,7 @@
 
 			.impacts-company-card__sentence-accent {
 				color: #0b72df;
+				white-space: nowrap;
 			}
 
 			.impacts-company-card__content {

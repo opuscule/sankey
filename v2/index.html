@@ -181,8 +181,18 @@
 				<!-- Chapter 1 explore: pages 14-21 -->
 				<div id="explore-emissions" class="swiper outer-swiper m-section" data-chapter="explore-emissions" data-m-anchor="explore-emissions">
 					<div class="swiper-wrapper">
-						<div class="swiper-slide m-slide"><!-- m-page 14 -->
-							<p class="m-text m-text--prompt" data-copy="sankey.beat11"></p>
+						<div class="swiper-slide m-slide m-slide--explore-preview"><!-- m-page 14 -->
+							<div class="m-explore-preview">
+								<div class="m-explore-preview__copy">
+									<p class="m-text m-text--prompt m-explore-preview__prompt" data-copy="sankey.beat11"></p>
+								</div>
+								<div class="m-explore__chart m-explore-preview__chart" aria-hidden="true">
+									<svg class="m-explore__svg m-explore-preview__svg" data-m-explore-preview></svg>
+								</div>
+								<div class="m-explore-preview__card">
+									<p class="sankey-snippet" data-copy="sankey.beat11"></p>
+								</div>
+							</div>
 						</div>
 						<div class="swiper-slide m-slide m-slide--explore"><!-- m-pages 15-21 -->
 							<!-- Built by mobile.js: the lens navigator, the chart (renderExploreChart
@@ -352,14 +362,26 @@
 				<!-- Chapter 3 explore: pages 37-41 -->
 				<div id="explore-impacts" class="swiper outer-swiper m-section" data-chapter="explore-impacts" data-m-anchor="explore-impacts" data-m-impacts-tooltip-zone>
 					<div class="swiper-wrapper">
-						<div class="swiper-slide m-slide"><!-- m-page 37 -->
-							<p class="m-text m-text--prompt" data-copy="impacts.cardPrompt"></p>
+						<div class="swiper-slide m-slide m-slide--explore-preview"><!-- m-page 37 -->
+							<div class="m-explore-preview m-explore-preview--impacts" data-m-impacts-preview>
+								<div class="m-explore-preview__copy">
+									<p class="m-text m-text--prompt m-explore-preview__prompt" data-copy="impacts.cardPrompt"></p>
+								</div>
+								<div class="m-impacts-sidebar m-impacts-preview__sidebar" data-m-impacts-preview-sidebar aria-hidden="true" inert></div>
+								<div class="m-impacts-themes m-impacts-preview__themes" data-m-impacts-preview-themes aria-hidden="true" inert></div>
+								<div class="m-explore__chart m-explore-preview__chart" aria-hidden="true">
+									<svg class="m-explore__svg m-impacts-svg m-explore-preview__svg" data-m-impacts-preview-chart></svg>
+								</div>
+								<div class="m-explore-preview__card">
+									<p class="sankey-snippet" data-copy="impacts.cardPrompt"></p>
+								</div>
+							</div>
 						</div>
 						<div class="swiper-slide m-slide m-slide--explore"><!-- m-pages 38-41 -->
 							<div class="m-explore" data-m-explore="companies">
-								<!-- Desktop left column: live tabbed company card + stacked
-									 business-group accordion (pre-opened on Fervo). Hidden on
-									 phones and portrait tablets. -->
+								<!-- Desktop left column: company logo, detail tabs, dynamic impact
+									 sentence, and bottom-aligned methodology link + estimate notice.
+									 Hidden on phones and portrait tablets. -->
 								<div class="m-impacts-sidebar" data-m-impacts-sidebar>
 									<div class="impacts-company-card m-impacts-card" aria-live="polite">
 										<div class="impacts-company-card__prompt" data-m-desk-prompt hidden>
@@ -367,55 +389,65 @@
 										</div>
 
 										<div class="impacts-company-card__content" data-m-desk-content>
-											<div class="impacts-company-card__body">
-												<div class="impacts-company-card__brand-header">
-													<img class="impacts-company-card__logo" data-m-company-logo alt="" />
-													<p class="impacts-company-card__sentence" data-m-company-sentence></p>
+											<div class="impacts-company-card__brand-header">
+												<img class="impacts-company-card__logo" data-m-company-logo alt="" />
+											</div>
+
+											<div class="impacts-detail-tabs">
+												<div class="impacts-tabs" role="tablist" aria-label="Company detail views">
+													<button type="button" id="impacts-desk-tab-avoided" class="impacts-tabs__tab is-active" role="tab" aria-selected="true" tabindex="0" data-m-desk-tab="avoided" data-copy="impacts.tab.avoided"></button>
+													<button type="button" id="impacts-desk-tab-analysis" class="impacts-tabs__tab" role="tab" aria-selected="false" tabindex="-1" data-m-desk-tab="analysis" data-copy="impacts.tab.analysis"></button>
+													<button type="button" id="impacts-desk-tab-overview" class="impacts-tabs__tab" role="tab" aria-selected="false" tabindex="-1" data-m-desk-tab="overview" data-copy="impacts.tab.overview"></button>
 												</div>
 
 												<div class="impacts-tabs__panels">
-													<div class="impacts-tabs__panel" data-m-desk-panel="avoided">
-														<div class="impacts-node-visual">
-															<div class="impacts-node-visual__bar" data-m-company-bar>
-																<div class="impacts-node-avoided"></div>
-																<div class="impacts-node-remaining"></div>
-															</div>
-															<div class="impacts-node-visual__meta">
-																<p class="impacts-node-visual__name" data-m-company-node></p>
-																<p class="impacts-node-visual__savings" data-m-company-pct></p>
+													<div class="impacts-tabs__panel" role="tabpanel" aria-labelledby="impacts-desk-tab-avoided" tabindex="0" data-m-desk-panel="avoided">
+														<div class="impacts-tabs__panel-inner">
+															<div class="impacts-node-visual">
+																<div class="impacts-node-visual__bar" data-m-company-bar>
+																	<div class="impacts-node-avoided"></div>
+																	<div class="impacts-node-remaining"></div>
+																</div>
+																<div class="impacts-node-visual__meta">
+																	<p class="impacts-node-visual__name" data-m-company-node></p>
+																	<p class="impacts-node-visual__savings" data-m-company-pct></p>
+																</div>
 															</div>
 														</div>
-														<a class="impacts-tabs__learn-more" data-m-company-more href="#" target="_blank" rel="noopener" onclick="openPopup(event, this.href)" hidden data-copy="impacts.learnMore"></a>
 													</div>
 
-													<div class="impacts-tabs__panel" data-m-desk-panel="analysis" hidden>
-														<ul class="impacts-tabs__bullets" data-m-desk-bullets></ul>
-														<a class="impacts-tabs__learn-more" data-m-company-more href="#" target="_blank" rel="noopener" onclick="openPopup(event, this.href)" hidden data-copy="impacts.learnMore"></a>
+													<div class="impacts-tabs__panel" role="tabpanel" aria-labelledby="impacts-desk-tab-analysis" data-m-desk-panel="analysis" hidden="until-found">
+														<div class="impacts-tabs__panel-inner">
+															<ul class="impacts-tabs__bullets" data-m-desk-bullets></ul>
+														</div>
 													</div>
 
-													<div class="impacts-tabs__panel" data-m-desk-panel="overview" hidden>
-														<ul class="impacts-tabs__prose" data-m-desk-overview></ul>
-														<a class="impacts-tabs__learn-more" data-m-company-more href="#" target="_blank" rel="noopener" onclick="openPopup(event, this.href)" hidden data-copy="impacts.learnMore"></a>
+													<div class="impacts-tabs__panel" role="tabpanel" aria-labelledby="impacts-desk-tab-overview" data-m-desk-panel="overview" hidden="until-found">
+														<div class="impacts-tabs__panel-inner">
+															<ul class="impacts-tabs__prose" data-m-desk-overview></ul>
+														</div>
 													</div>
 												</div>
 											</div>
 
-											<div class="impacts-tabs" role="tablist" aria-label="Company detail views">
-												<button type="button" class="impacts-tabs__tab is-active" role="tab" aria-selected="true" data-m-desk-tab="avoided" data-copy="impacts.tab.avoided"></button>
-												<button type="button" class="impacts-tabs__tab" role="tab" aria-selected="false" data-m-desk-tab="analysis" data-copy="impacts.tab.analysis"></button>
-												<button type="button" class="impacts-tabs__tab" role="tab" aria-selected="false" data-m-desk-tab="overview" data-copy="impacts.tab.overview"></button>
-											</div>
+											<p class="impacts-company-card__sentence" data-m-company-sentence></p>
 										</div>
 									</div>
 
-									<div class="m-impacts-accordion" data-m-impacts-accordion aria-label="Portfolio companies"></div>
+									<div class="m-impacts-footer">
+										<a class="impacts-tabs__learn-more" data-m-company-more href="#" target="_blank" rel="noopener" onclick="openPopup(event, this.href)" hidden data-copy="impacts.learnMore"></a>
+										<p class="m-impacts-notice" data-copy="impacts.aboutEstimates"></p>
+									</div>
 								</div>
+
+								<!-- Desktop right-column top bar: theme tabs with horizontally
+									 scrollable company buttons. Hidden on phones and portrait tablets. -->
+								<div class="m-impacts-themes" data-m-impacts-themes aria-label="Portfolio companies by theme"></div>
 
 								<div class="m-lensnav" data-m-lensnav></div>
 								<div class="m-explore__chart">
 									<svg class="m-explore__svg m-impacts-svg" data-m-explore-chart aria-hidden="true"></svg>
 								</div>
-								<p class="m-impacts-notice" data-copy="impacts.aboutEstimates"></p>
 								<div class="m-company" data-m-company hidden>
 									<div class="m-company__head">
 										<img class="m-company__logo" data-m-company-logo alt="" />

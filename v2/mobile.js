@@ -449,6 +449,17 @@
 		let openStage = null; // the node list's expanded stage
 
 		let chart = build(svg, { onSelect });
+		const previewSvg = document.querySelector("[data-m-explore-preview]");
+		if (previewSvg) {
+			const previewCopy = previewSvg.closest(".m-explore-preview")?.querySelector(".m-explore-preview__copy");
+			const syncPreviewA11y = () => previewCopy?.setAttribute("aria-hidden", String(wideMedia.matches));
+			const buildPreview = () => {
+				syncPreviewA11y();
+				build(previewSvg, { interactive: false, idPrefix: "mx-preview-" });
+			};
+			buildPreview();
+			onResize(previewSvg.parentElement, buildPreview);
+		}
 		const pan = setupPan(root, () => chart);
 		const drawers = setupDrawers(root, mobileSections, (name) => {
 			if (name === "nodes") {
@@ -680,7 +691,7 @@
 			});
 		});
 
-		// Desktop sidebar card + stacked business-group accordion.
+		// Desktop left-column detail tabs + right-column theme tabs & horizontal company bar.
 		const deskPrompt = root.querySelector("[data-m-desk-prompt]");
 		const deskContent = root.querySelector("[data-m-desk-content]");
 		const deskBullets = root.querySelector("[data-m-desk-bullets]");
@@ -689,13 +700,16 @@
 		const deskPanels = Object.fromEntries(
 			[...root.querySelectorAll("[data-m-desk-panel]")].map((el) => [el.dataset.mDeskPanel, el])
 		);
-		const accordion = root.querySelector("[data-m-impacts-accordion]");
-		const accordionButtons = [];
-		const accordionGroups = new Map();
+		const themesRoot = root.querySelector("[data-m-impacts-themes]");
+		const themeTabButtons = [];
+		const themePanels = new Map();
+		const themeCompanyButtons = [];
 
 		let selected =
 			themesModel.flatMap((theme) => theme.companies).find((company) => company.businessId === impacts.walkCompany) ||
 			null;
+		let activeThemeSlug =
+			themesModel.find((theme) => theme.companies.includes(selected))?.slug || themesModel[0]?.slug || null;
 		let chart = impacts.explore(svg, { company: selected });
 		const pan = setupPan(root, () => chart);
 		const drawers = setupDrawers(root, mobileSections, (name) => {
@@ -703,6 +717,30 @@
 				fillCompanyList();
 			}
 		});
+
+		function wireTablistKeys(tabButtons, activate) {
+			tabButtons.forEach((tab, index) => {
+				tab.addEventListener("keydown", (event) => {
+					let nextIndex = null;
+					if (event.key === "ArrowRight") {
+						nextIndex = (index + 1) % tabButtons.length;
+					} else if (event.key === "ArrowLeft") {
+						nextIndex = (index - 1 + tabButtons.length) % tabButtons.length;
+					} else if (event.key === "Home") {
+						nextIndex = 0;
+					} else if (event.key === "End") {
+						nextIndex = tabButtons.length - 1;
+					}
+					if (nextIndex === null) {
+						return;
+					}
+					event.preventDefault();
+					const nextTab = tabButtons[nextIndex];
+					activate(nextTab);
+					nextTab.focus();
+				});
+			});
+		}
 
 		function select(company, animate = true) {
 			selected = company;
@@ -719,21 +757,34 @@
 			}
 		}
 
-		function syncAccordion(openSelectedGroup = false) {
-			let selectedTheme = null;
-			accordionButtons.forEach(({ button, company, themeSlug }) => {
+		function syncThemeButtons() {
+			themeCompanyButtons.forEach(({ button, company }) => {
 				const isActive = company === selected;
 				button.classList.toggle("is-active", isActive);
 				button.setAttribute("aria-pressed", String(isActive));
-				if (isActive) {
-					selectedTheme = themeSlug;
-				}
 			});
-			if (openSelectedGroup && selectedTheme) {
-				const group = accordionGroups.get(selectedTheme);
-				if (group) {
-					group.open = true;
-				}
+		}
+
+		function setActiveTheme(slug, { scrollSelected = false } = {}) {
+			if (!slug) {
+				return;
+			}
+			activeThemeSlug = slug;
+			themeTabButtons.forEach((tab) => {
+				const active = tab.dataset.theme === slug;
+				tab.classList.toggle("is-active", active);
+				tab.setAttribute("aria-selected", String(active));
+				tab.tabIndex = active ? 0 : -1;
+			});
+			themePanels.forEach((panel, key) => {
+				const active = key === slug;
+				panel.hidden = active ? false : "until-found";
+			});
+			if (scrollSelected) {
+				const activeEntry = themeCompanyButtons.find(
+					({ company, themeSlug }) => company === selected && themeSlug === slug
+				);
+				activeEntry?.button.scrollIntoView({ block: "nearest", inline: "nearest" });
 			}
 		}
 
@@ -748,8 +799,12 @@
 			}
 			drawers.toggles.details.hidden = !facts;
 			root.classList.toggle("has-selection", Boolean(facts));
-			syncAccordion(false);
+			syncThemeButtons();
 			if (!facts) {
+				mores.forEach((more) => {
+					more.hidden = true;
+					more.href = "#";
+				});
 				if (drawers.open() === "details") {
 					drawers.set(null);
 				}
@@ -819,70 +874,92 @@
 				const active = tab.dataset.mDeskTab === id;
 				tab.classList.toggle("is-active", active);
 				tab.setAttribute("aria-selected", String(active));
+				tab.tabIndex = active ? 0 : -1;
 			});
 			Object.entries(deskPanels).forEach(([key, el]) => {
-				el.hidden = key !== id;
+				const active = key === id;
+				el.hidden = active ? false : "until-found";
+				if (active) {
+					el.setAttribute("tabindex", "0");
+				} else {
+					el.removeAttribute("tabindex");
+				}
 			});
 		}
 		deskTabs.forEach((tab) => tab.addEventListener("click", () => setDeskTab(tab.dataset.mDeskTab)));
+		wireTablistKeys(deskTabs, (tab) => setDeskTab(tab.dataset.mDeskTab));
+		Object.entries(deskPanels).forEach(([key, panel]) => {
+			panel.addEventListener("beforematch", () => setDeskTab(key));
+		});
 		setDeskTab("avoided");
 
-		// Desktop stacked expand/collapse accordion of business groups, pre-opened
-		// on Fervo's group (clean energy generation). Uses native exclusive
-		// <details name="..."> with a feature-detected toggle fallback.
-		if (accordion) {
-			accordion.innerHTML = "";
+		// Desktop right-column theme tabs + wrapping horizontal company buttons.
+		// Switching a theme tab switches only the visible company buttons (current
+		// company & chart remain displayed until a company button is clicked).
+		if (themesRoot) {
+			themesRoot.innerHTML = "";
+			const tablist = document.createElement("div");
+			tablist.className = "m-impacts-themes__tabs";
+			tablist.setAttribute("role", "tablist");
+			tablist.setAttribute("aria-label", "Portfolio themes");
+
+			const panelsWrap = document.createElement("div");
+			panelsWrap.className = "m-impacts-themes__panels";
+
 			themesModel.forEach((theme) => {
-				const details = document.createElement("details");
-				details.className = "m-impacts-accordion__group";
-				details.setAttribute("name", "impacts-theme-group");
-				details.dataset.theme = theme.slug;
-				details.style.setProperty("--m-theme-color", `var(${THEME_COLOR_VARS[theme.slug] || "--color-white"})`);
-				if (theme.companies.includes(selected)) {
-					details.open = true;
-				}
+				const themeColor = `var(${THEME_COLOR_VARS[theme.slug] || "--color-white"})`;
+				const tabId = `impacts-theme-tab-${theme.slug.toLowerCase()}`;
 
-				const summary = document.createElement("summary");
-				summary.className = "m-impacts-accordion__summary";
-				const label = document.createElement("span");
-				label.textContent = theme.label;
-				summary.append(label);
+				const tab = document.createElement("button");
+				tab.type = "button";
+				tab.id = tabId;
+				tab.className = "m-impacts-themes__tab";
+				tab.setAttribute("role", "tab");
+				tab.dataset.theme = theme.slug;
+				tab.style.setProperty("--m-theme-color", themeColor);
+				tab.textContent = theme.label;
+				tab.addEventListener("click", () => {
+					setActiveTheme(theme.slug);
+				});
+				tablist.append(tab);
+				themeTabButtons.push(tab);
 
-				const list = document.createElement("ul");
-				list.className = "m-impacts-accordion__list";
+				const panel = document.createElement("div");
+				panel.className = "m-impacts-themes__panel";
+				panel.setAttribute("role", "tabpanel");
+				panel.setAttribute("aria-labelledby", tabId);
+				panel.dataset.theme = theme.slug;
+				panel.addEventListener("beforematch", () => setActiveTheme(theme.slug));
+
+				const scroller = document.createElement("div");
+				scroller.className = "m-impacts-themes__scroller";
+				scroller.setAttribute("role", "group");
+				scroller.setAttribute("aria-label", `${theme.label} companies`);
+
 				theme.companies.forEach((company) => {
-					const item = document.createElement("li");
 					const button = document.createElement("button");
 					button.type = "button";
-					button.className = "impacts-businesses__company";
+					button.className = "m-impacts-themes__company";
 					button.textContent = company.label;
 					button.addEventListener("click", () => {
 						select(company === selected ? null : company);
 					});
-					item.append(button);
-					list.append(item);
-					accordionButtons.push({ button, company, themeSlug: theme.slug });
+					scroller.append(button);
+					themeCompanyButtons.push({ button, company, themeSlug: theme.slug });
 				});
 
-				details.append(summary, list);
-				accordion.append(details);
-				accordionGroups.set(theme.slug, details);
+				panel.append(scroller);
+				panelsWrap.append(panel);
+				themePanels.set(theme.slug, panel);
 			});
 
-			if (!Object.hasOwn(HTMLDetailsElement.prototype, "name")) {
-				accordion.addEventListener("toggle", (event) => {
-					const details = event.target;
-					if (!(details instanceof HTMLDetailsElement) || !details.open || !details.hasAttribute("name")) {
-						return;
-					}
-					const name = CSS.escape(details.getAttribute("name"));
-					accordion.querySelectorAll(`details[name="${name}"]`).forEach((other) => {
-						if (other !== details) {
-							other.open = false;
-						}
-					});
-				}, { capture: true });
-			}
+			wireTablistKeys(themeTabButtons, (tab) => {
+				setActiveTheme(tab.dataset.theme);
+				tab.scrollIntoView({ block: "nearest", inline: "nearest" });
+			});
+
+			themesRoot.append(tablist, panelsWrap);
+			setActiveTheme(activeThemeSlug);
 		}
 
 		// The company list: one group per theme, in its colour (mobile drawer).
@@ -915,15 +992,68 @@
 			});
 		}
 
+		const defaultCompany = selected;
+		const previewRoot = document.querySelector("[data-m-impacts-preview]");
+		const previewSvg = previewRoot?.querySelector("[data-m-impacts-preview-chart]");
+		const previewSidebar = previewRoot?.querySelector("[data-m-impacts-preview-sidebar]");
+		const previewThemes = previewRoot?.querySelector("[data-m-impacts-preview-themes]");
+		const previewCopy = previewRoot?.querySelector(".m-explore-preview__copy");
+		const liveSidebar = root.querySelector("[data-m-impacts-sidebar]");
+
+		function syncPreviewA11y() {
+			previewCopy?.setAttribute("aria-hidden", String(wideMedia.matches));
+		}
+
+		function cloneIntoPreview(source, target) {
+			if (!source || !target) {
+				return;
+			}
+			target.innerHTML = "";
+			const clone = source.cloneNode(true);
+			clone.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
+			clone.querySelectorAll("[aria-labelledby]").forEach((el) => el.removeAttribute("aria-labelledby"));
+			clone.querySelectorAll("[onclick]").forEach((el) => el.removeAttribute("onclick"));
+			clone.querySelectorAll("details[name]").forEach((el) => el.removeAttribute("name"));
+			clone.querySelectorAll("a, button, summary, input, select, textarea, [tabindex]").forEach((el) => {
+				el.setAttribute("tabindex", "-1");
+			});
+			target.append(...clone.childNodes);
+		}
+
+		function syncPreviewSidebar() {
+			cloneIntoPreview(liveSidebar, previewSidebar);
+			cloneIntoPreview(themesRoot, previewThemes);
+			const stageColor = root.style.getPropertyValue("--m-stage-color");
+			if (stageColor && previewRoot) {
+				previewRoot.style.setProperty("--m-stage-color", stageColor);
+			}
+		}
+
+		function buildPreviewChart() {
+			syncPreviewA11y();
+			if (previewSvg) {
+				impacts.explore(previewSvg, { company: defaultCompany, idPrefix: "mi-preview-" });
+			}
+		}
+
 		fillInfo();
 		focus(false);
+		syncPreviewSidebar();
+		buildPreviewChart();
 		// The first build has no avoided data: it can't carve yet.
-		impacts.ready.then(() => select(selected, false));
+		impacts.ready.then(() => {
+			select(selected, false);
+			syncPreviewSidebar();
+			buildPreviewChart();
+		});
+		if (previewSvg) {
+			onResize(previewSvg.parentElement, buildPreviewChart);
+		}
 		onResize(pan.viewport, () => {
 			if (wideMedia.matches && drawers.open()) {
 				drawers.set(null);
 			}
-			syncAccordion(wideMedia.matches);
+			syncThemeButtons();
 			chart = impacts.explore(svg, { company: selected });
 			pan.apply(false);
 		});
