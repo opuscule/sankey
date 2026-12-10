@@ -164,6 +164,7 @@ window.SITE_COPY = {
 	"tooltip.techImpacts": 'The Conclusion section includes more information on the forecasting approach and related disclosures.',
 
 	// --- Mobile explore mode (the full-screen Sankey slides)
+	"mobile.explore.exploreNow": 'explore now',
 	"mobile.explore.nodeList": 'node list',
 	"mobile.explore.companyList": 'company list',
 	"mobile.explore.details": 'details',

@@ -1117,7 +1117,7 @@
 	//
 	// Top navigation bar: on <= 900px, one collapsible segment per chapter /
 	// explore section with the active one expanded; on > 900px, full-width bar
-	// with a 3px white scroll-progress bar synced to each segment directly
+	// with a 2px white scroll-progress bar synced to each segment directly
 	// beneath ul.bottom-sticky-nav__list.
 
 	function setupChapterBar(mobileSections) {
@@ -1135,8 +1135,9 @@
 			label.tabIndex = 0;
 		}
 		const items = [...nav.querySelectorAll("[data-nav-group]")];
-		const blocks = [...document.querySelectorAll("#m-app [data-chapter]")];
+		const allBlocks = [...document.querySelectorAll("#m-app [data-chapter]")];
 		const swiperByEl = new Map(mobileSections.sections.map(({ el, swiper }) => [el, swiper]));
+		const visibleBlocks = () => allBlocks.filter((el) => el.offsetHeight > 0);
 
 		let listWidth = 0;
 		const segmentBounds = new Map();
@@ -1161,6 +1162,7 @@
 		// Maps the current slide / scroll position into a 0..1 fraction of the nav
 		// bar width, synced to the bounds of each chapter's own nav segment.
 		function computeNavProgress() {
+			const blocks = visibleBlocks();
 			if (!progressEl || !listWidth || !blocks.length) {
 				return 0;
 			}
@@ -1169,12 +1171,14 @@
 			const scrollY = window.scrollY;
 			const maxScroll = Math.max(document.documentElement.scrollHeight - vh, 0);
 
-			const meta = blocks.map((el) => {
+			const meta = blocks.map((el, idx) => {
 				const top = el.getBoundingClientRect().top + scrollY;
 				const swiper = swiperByEl.get(el) || null;
 				const units = swiper
 					? Math.max(1, swiper.slides.length)
-					: Math.max(1, Math.max(maxScroll - top, 0) / vh);
+					: idx === blocks.length - 1
+						? Math.max(1, Math.max(maxScroll - top, 0) / vh)
+						: Math.max(1, el.offsetHeight / vh);
 				return { el, chapter: el.dataset.chapter, top, swiper, units, offset: 0 };
 			});
 
@@ -1222,7 +1226,10 @@
 				if (scrollY >= a.top && scrollY < b.top) {
 					const span = Math.max(b.top - a.top, 1);
 					const t = Math.min(Math.max((scrollY - a.top) / span, 0), 1);
-					const posA = currentPosFor(a, true);
+					// For a non-final free-scrolling block (e.g. desktop closing
+					// transition), interpolate linearly from its start (0) to the
+					// next block's start so scroll progress isn't double-counted.
+					const posA = currentPosFor(a, false);
 					const posB = currentPosFor(b, false);
 					return posA + (posB - posA) * t;
 				}
@@ -1234,6 +1241,7 @@
 		// The chapter on screen: whichever block covers the middle of the viewport.
 		let current = null;
 		function update() {
+			const blocks = visibleBlocks();
 			const middle = window.innerHeight / 2;
 			const block = blocks.find((el) => {
 				const { top, bottom } = el.getBoundingClientRect();
@@ -1292,12 +1300,501 @@
 				}
 			});
 		});
+
+		return { update: scheduleUpdate };
 	}
 
-	// Lands on the first screen of a chapter: its first section, rewound to
-	// its first slide.
+	// --- Desktop-only hybrid closing transition -----------------------------
+	//
+	// On wide landscape screens (with motion enabled), .m-closing steps through
+	// closing.line1-line3 over one shared fixed night-sky canvas that builds in
+	// star density and bottom glow per slide, then hands off seamlessly into
+	// free-scrolling #closing-transition (line 4 -> frame crossfade -> hard cut
+	// into scroll-scrubbed closing-video-opt-v1.mp4 -> var(--color-emissions)
+	// crossfade in #conclusion -> .m-methodology).
+	// Phones, portrait tablets, and prefers-reduced-motion keep the 4-slide
+	// static-frame .m-closing and mobile Conclusion unchanged.
+
+	function setupDesktopClosingTransition(mobileSections, onModeChange) {
+		const closingSwiperSection = document.querySelector(".m-closing");
+		const closingSwiperEntry = mobileSections.sections.find(({ el }) => el === closingSwiperSection);
+		const closingSwiper = closingSwiperEntry?.swiper;
+		const closingWrapper = closingSwiperSection?.querySelector(".swiper-wrapper");
+		const slide4El = closingSwiperSection?.querySelector("[data-m-closing-slide4]");
+		const closingDesktopEl = document.getElementById("closing-transition");
+		const pinEl = closingDesktopEl?.querySelector(".closing-transition__pin");
+		const canvasEl = closingDesktopEl?.querySelector(".closing-transition__sky");
+		const frameEl = closingDesktopEl?.querySelector(".closing-transition__frame");
+		const videoEl = closingDesktopEl?.querySelector(".closing-transition__video");
+		const line4El = closingDesktopEl?.querySelector(".closing-transition__line--4");
+		const ackSectionEl = document.querySelector("#conclusion .acknowledgements-intro");
+		const ackPinEl = ackSectionEl?.querySelector(".acknowledgements-intro__pin");
+		const ackBgEl = ackSectionEl?.querySelector(".acknowledgements-intro__bg");
+		const ackBodyEl = ackSectionEl?.querySelector(".acknowledgements-intro__body");
+
+		if (!closingSwiperSection || !closingSwiper || !closingWrapper || !slide4El || !closingDesktopEl || !pinEl || !ackSectionEl) {
+			return null;
+		}
+
+		const desktopMedia = matchMedia("(min-width: 901px) and (min-aspect-ratio: 1/1)");
+		const motionMedia = matchMedia("(prefers-reduced-motion: no-preference)");
+		const canRunDesktop = () => desktopMedia.matches && motionMedia.matches && Boolean(window.gsap && window.ScrollTrigger);
+
+		const clamp01 = (v) => Math.min(Math.max(v, 0), 1);
+		const lerp = (a, b, t) => a + (b - a) * t;
+		const windowProgress = (p, [start, end]) => (end <= start ? (p >= end ? 1 : 0) : clamp01((p - start) / (end - start)));
+		const setPinOpacity = (el, opacity) => {
+			if (!el) {
+				return;
+			}
+			const o = clamp01(opacity);
+			el.style.opacity = String(o);
+			el.style.visibility = o <= 0.001 ? "hidden" : "visible";
+		};
+
+		// Exact gradient stops from root main.js: FROM matches night-sky-bg-static.html,
+		// TO matches frame 0 of closing-video-opt-v1.mp4.
+		const CT_SKY_FROM = [[0, [4, 5, 10]], [0.55, [5, 5, 6]], [1, [11, 16, 32]]];
+		const CT_SKY_TO = [
+			[0, [15, 22, 29]],
+			[0.25, [16, 26, 36]],
+			[0.5, [17, 33, 54]],
+			[0.7, [23, 51, 78]],
+			[0.85, [43, 79, 117]],
+			[1, [74, 113, 157]]
+		];
+
+		// Per-slide sky convergence for .m-closing slides 1-3 (closing.line1-line3).
+		const SLIDE_SKY_T = [0.2, 0.46, 0.72];
+		const CT_HANDOFF_SKY_T = 0.78;
+
+		// Free-scroll #closing-transition runway: 640vh min-height = 100vh viewport
+		// + 540vh scroll range from "top top" to "bottom bottom".
+		const CT_LINE4_HOLD_VH = 48;
+		const CT_LINE4_OUT_END_VH = 84;
+		const CT_CROSSFADE_END_VH = 132; // 48vh frame crossfade (matches root)
+		const CT_VIDEO_VH = 360; // 360vh video scrub (matches root)
+		const CT_EXIT_VH = 48; // 48vh tail under var(--color-emissions) cover
+		const CT_TOTAL_VH = CT_CROSSFADE_END_VH + CT_VIDEO_VH + CT_EXIT_VH; // 540
+
+		// Acknowledgements intro overlap (identical to root main.js).
+		const AI_TOTAL_VH = 384;
+		const AI_BG_IN = [0, 56 / AI_TOTAL_VH];
+		const AI_BODY_IN = [164 / AI_TOTAL_VH, 212 / AI_TOTAL_VH];
+		const AI_BODY_OUT = [284 / AI_TOTAL_VH, 336 / AI_TOTAL_VH];
+		const AI_PIN_OUT = [336 / AI_TOTAL_VH, 1];
+
+		let active = false;
+		let ctx = canvasEl ? canvasEl.getContext("2d") : null;
+		let canvasW = 0;
+		let canvasH = 0;
+		let stars = [];
+		let skyRaf = 0;
+
+		const carouselSky = { t: 0 };
+		let carouselSkyTween = null;
+		let slide0Entered = false;
+		let entryT = 0;
+		let handoffT = 0;
+		let freeProgress = 0;
+		let currentSkyT = 0;
+		let isVideoPhase = false;
+		let lastPhase2Progress = 0;
+		let ackIsFuel = false;
+		let triggers = [];
+
+		function ensureVideo() {
+			if (videoEl && !videoEl.src) {
+				videoEl.src = "closing-video-opt-v1.mp4";
+			}
+		}
+
+		if (videoEl) {
+			videoEl.addEventListener("loadedmetadata", () => {
+				if (isVideoPhase && isFinite(videoEl.duration) && videoEl.duration > 0) {
+					videoEl.currentTime = lastPhase2Progress * videoEl.duration;
+				} else {
+					videoEl.currentTime = 0.01;
+				}
+			});
+		}
+
+		function buildStars(width, height) {
+			const rand = (a, b) => Math.random() * (b - a) + a;
+			const total = Math.max(900, Math.round((width * height) / 230));
+			const opening = Math.max(160, Math.round((width * height) / 6000));
+			const list = [];
+			for (let i = 0; i < total; i++) {
+				const early = i < opening;
+				const size = early
+					? (Math.random() < 0.78 ? 1 : Math.random() < 0.96 ? 2 : 3)
+					: (Math.random() < 0.84 ? 1 : Math.random() < 0.97 ? 2 : 3);
+				const tint = Math.random() < 0.25 ? "255,241,221" : Math.random() < 0.5 ? "209,224,255" : "255,255,255";
+				list.push({
+					x: Math.random() * width,
+					y: Math.random() * height,
+					size,
+					tint,
+					baseAlpha: early ? (size === 1 ? rand(0.3, 0.6) : rand(0.5, 0.85)) : rand(0.35, 1),
+					appearAt: early ? 0 : Math.pow(Math.random(), 0.55) * 0.78,
+					phase: rand(0, Math.PI * 2),
+					speed: rand(0.6, 1.5),
+					amplitude: rand(0.08, 0.2)
+				});
+			}
+			return list;
+		}
+
+		function resizeCanvas() {
+			if (!active || !canvasEl || !ctx) {
+				return;
+			}
+			const width = window.innerWidth;
+			const height = window.innerHeight;
+			const dpr = Math.min(window.devicePixelRatio || 1, 2);
+			canvasEl.width = Math.round(width * dpr);
+			canvasEl.height = Math.round(height * dpr);
+			ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+			canvasW = width;
+			canvasH = height;
+			stars = buildStars(width, height);
+		}
+
+		function drawSky(time) {
+			skyRaf = 0;
+			if (!active || !ctx || !canvasW || !canvasH || isVideoPhase || pinEl.style.visibility === "hidden") {
+				return;
+			}
+			const skyT = clamp01(currentSkyT);
+			const mix = (c1, c2, t) => `rgb(${c1.map((v, i) => Math.round(lerp(v, c2[i], t))).join(",")})`;
+			const grad = ctx.createLinearGradient(0, 0, 0, canvasH);
+			for (let i = 0; i < CT_SKY_TO.length; i++) {
+				const stop = CT_SKY_TO[i][0];
+				let fromColor = CT_SKY_FROM[0][1];
+				for (let j = 0; j < CT_SKY_FROM.length - 1; j++) {
+					if (stop >= CT_SKY_FROM[j][0] && stop <= CT_SKY_FROM[j + 1][0]) {
+						const t = (stop - CT_SKY_FROM[j][0]) / (CT_SKY_FROM[j + 1][0] - CT_SKY_FROM[j][0]);
+						fromColor = CT_SKY_FROM[j][1].map((v, k) => lerp(v, CT_SKY_FROM[j + 1][1][k], t));
+						break;
+					}
+				}
+				grad.addColorStop(stop, mix(fromColor, CT_SKY_TO[i][1], skyT));
+			}
+			ctx.fillStyle = grad;
+			ctx.fillRect(0, 0, canvasW, canvasH);
+
+			for (const star of stars) {
+				const life = star.appearAt === 0 ? 1 : windowProgress(skyT, [star.appearAt, Math.min(1, star.appearAt + 0.22)]);
+				if (life <= 0.01) {
+					continue;
+				}
+				const twinkle = Math.sin(time * 0.001 * star.speed + star.phase) * star.amplitude;
+				const alpha = clamp01((star.baseAlpha + twinkle) * life);
+				if (alpha < 0.02) {
+					continue;
+				}
+				ctx.fillStyle = `rgba(${star.tint},${alpha.toFixed(3)})`;
+				ctx.fillRect(star.x, star.y, star.size, star.size);
+				if (star.size >= 2) {
+					ctx.fillStyle = `rgba(${star.tint},${(alpha * 0.14).toFixed(3)})`;
+					ctx.fillRect(star.x - 1, star.y - 1, star.size + 2, star.size + 2);
+				}
+			}
+
+			skyRaf = requestAnimationFrame(drawSky);
+		}
+
+		function syncSkyLoop(shouldRun) {
+			if (shouldRun && !skyRaf) {
+				skyRaf = requestAnimationFrame(drawSky);
+			} else if (!shouldRun && skyRaf) {
+				cancelAnimationFrame(skyRaf);
+				skyRaf = 0;
+			}
+		}
+
+		function setVideoPhase(next) {
+			if (isVideoPhase === next) {
+				return;
+			}
+			isVideoPhase = next;
+			pinEl.classList.toggle("is-video-phase", next);
+		}
+
+		function tweenCarouselSky(target, animate) {
+			carouselSkyTween?.kill();
+			if (!animate || !window.gsap) {
+				carouselSky.t = target;
+				renderClosingState();
+				return;
+			}
+			carouselSkyTween = gsap.to(carouselSky, {
+				t: target,
+				duration: 0.85,
+				ease: "sine.inOut",
+				onUpdate: renderClosingState
+			});
+		}
+
+		function renderClosingState() {
+			if (!active) {
+				return;
+			}
+			const scrolledVh = freeProgress * CT_TOTAL_VH;
+			const enteringVideo = scrolledVh > CT_CROSSFADE_END_VH;
+
+			// Seamless skyT across .m-closing slides -> 100vh handoff -> line 4 fade-out.
+			if (scrolledVh > 0.01) {
+				currentSkyT = lerp(CT_HANDOFF_SKY_T, 1, clamp01(scrolledVh / CT_LINE4_OUT_END_VH));
+			} else if (handoffT > 0) {
+				currentSkyT = lerp(carouselSky.t, CT_HANDOFF_SKY_T, handoffT);
+			} else {
+				currentSkyT = carouselSky.t;
+			}
+
+			// closing.line4 fades in during the second half of the handoff from
+			// closing.line3 so it's legible right as free-scroll begins, then fades
+			// out before the frame crossfade.
+			const line4In = windowProgress(handoffT, [0.45, 0.95]);
+			const line4Out = windowProgress(scrolledVh, [CT_LINE4_HOLD_VH, CT_LINE4_OUT_END_VH]);
+			if (line4El) {
+				line4El.style.opacity = String(enteringVideo ? 0 : line4In * (1 - line4Out));
+			}
+
+			const crossfade = enteringVideo ? 1 : windowProgress(scrolledVh, [CT_LINE4_OUT_END_VH, CT_CROSSFADE_END_VH]);
+			if (frameEl) {
+				frameEl.style.opacity = String(crossfade);
+			}
+
+			setVideoPhase(enteringVideo);
+
+			if (enteringVideo) {
+				lastPhase2Progress = clamp01((scrolledVh - CT_CROSSFADE_END_VH) / CT_VIDEO_VH);
+				if (videoEl && isFinite(videoEl.duration) && videoEl.duration > 0) {
+					videoEl.currentTime = lastPhase2Progress * videoEl.duration;
+				}
+			}
+
+			const exitT = clamp01((scrolledVh - (CT_TOTAL_VH - CT_EXIT_VH)) / CT_EXIT_VH);
+			const pinOpacity = entryT * (exitT >= 0.95 ? 0 : 1);
+			setPinOpacity(pinEl, pinOpacity);
+			syncSkyLoop(pinOpacity > 0.001 && !isVideoPhase);
+		}
+
+		function setAckFuel(isFuel) {
+			if (ackIsFuel === isFuel) {
+				return;
+			}
+			ackIsFuel = isFuel;
+			ackSectionEl.classList.toggle("is-fuel", isFuel);
+		}
+
+		function drawAckIntro(progress) {
+			if (!active) {
+				return;
+			}
+			const bgAmt = windowProgress(progress, AI_BG_IN);
+			if (ackBgEl) {
+				ackBgEl.style.opacity = String(bgAmt);
+			}
+			setAckFuel(bgAmt >= 0.99);
+			setPinOpacity(ackPinEl, bgAmt * (1 - windowProgress(progress, AI_PIN_OUT)));
+			if (ackBodyEl) {
+				const inAmt = windowProgress(progress, AI_BODY_IN);
+				const outAmt = windowProgress(progress, AI_BODY_OUT);
+				ackBodyEl.style.opacity = String(inAmt * (1 - outAmt));
+			}
+		}
+
+		closingSwiper.on("slideChange", () => {
+			if (!active) {
+				return;
+			}
+			const idx = Math.min(closingSwiper.activeIndex, SLIDE_SKY_T.length - 1);
+			slide0Entered = true;
+			tweenCarouselSky(SLIDE_SKY_T[idx], true);
+		});
+
+		function mountDesktop() {
+			if (active) {
+				return;
+			}
+			active = true;
+			document.documentElement.classList.add("v2-closing-desktop");
+
+			// Remove slide 4 (closing.line4) from the Swiper on desktop so
+			// Swiper's own isEnd fires after closing.line3 and hands off cleanly
+			// into #closing-transition.
+			if (slide4El.parentNode === closingWrapper) {
+				slide4El.remove();
+				if (closingSwiper.activeIndex > 2) {
+					closingSwiper.slideTo(2, 0);
+				}
+				closingSwiper.update();
+			}
+
+			resizeCanvas();
+			const idx = Math.min(closingSwiper.activeIndex, SLIDE_SKY_T.length - 1);
+			carouselSky.t = idx === 0 ? 0 : SLIDE_SKY_T[idx];
+			slide0Entered = idx > 0;
+			isVideoPhase = false;
+			pinEl.classList.remove("is-video-phase");
+
+			// Trigger A: entry fade-in from #explore-impacts (0 -> 0.5) and
+			// seamless 100vh handoff from closing.line3 to closing.line4 (0.5 -> 1).
+			const entryHandoffST = ScrollTrigger.create({
+				trigger: closingSwiperSection,
+				start: "top bottom",
+				end: "bottom top",
+				invalidateOnRefresh: true,
+				onUpdate: (self) => {
+					const p = self.progress;
+					entryT = clamp01(p * 2);
+					handoffT = clamp01((p - 0.5) * 2);
+					if (entryT >= 0.4) {
+						ensureVideo();
+					}
+					if (entryT <= 0.01) {
+						slide0Entered = false;
+						if (closingSwiper.activeIndex === 0) {
+							tweenCarouselSky(0, false);
+						}
+						if (ackPinEl && ackPinEl.style.visibility !== "hidden") {
+							drawAckIntro(0);
+						}
+					} else if (!slide0Entered && entryT >= 0.5 && closingSwiper.activeIndex === 0) {
+						slide0Entered = true;
+						tweenCarouselSky(SLIDE_SKY_T[0], true);
+					}
+					renderClosingState();
+				},
+				onRefresh: (self) => {
+					const p = self.progress;
+					entryT = clamp01(p * 2);
+					handoffT = clamp01((p - 0.5) * 2);
+					if (entryT >= 0.4) {
+						ensureVideo();
+					}
+					if (entryT >= 0.5 && closingSwiper.activeIndex === 0 && !slide0Entered) {
+						slide0Entered = true;
+						carouselSky.t = SLIDE_SKY_T[0];
+					}
+					renderClosingState();
+				}
+			});
+
+			// Trigger B: free-scrolling #closing-transition scrub (line 4 hold/out ->
+			// frame crossfade -> video scrub -> exit tail).
+			const freeScrubST = ScrollTrigger.create({
+				trigger: closingDesktopEl,
+				start: "top top",
+				end: "bottom bottom",
+				scrub: 0.5,
+				invalidateOnRefresh: true,
+				onUpdate: (self) => {
+					freeProgress = self.progress;
+					renderClosingState();
+				},
+				onRefresh: (self) => {
+					freeProgress = self.progress;
+					renderClosingState();
+				}
+			});
+
+			// Trigger C: var(--color-emissions) crossfade over held last video frame.
+			const ackST = ScrollTrigger.create({
+				trigger: ackSectionEl,
+				start: () => `top bottom+=${window.innerHeight * 0.64}px`,
+				end: "bottom bottom",
+				scrub: 0.5,
+				invalidateOnRefresh: true,
+				onUpdate: (self) => drawAckIntro(self.progress),
+				onRefresh: (self) => drawAckIntro(self.progress)
+			});
+
+			triggers = [entryHandoffST, freeScrubST, ackST];
+			ScrollTrigger.refresh();
+			onModeChange?.();
+		}
+
+		function unmountDesktop() {
+			if (!active) {
+				return;
+			}
+			active = false;
+			triggers.forEach((st) => st.kill());
+			triggers = [];
+			carouselSkyTween?.kill();
+			syncSkyLoop(false);
+			setVideoPhase(false);
+			setAckFuel(false);
+			setPinOpacity(pinEl, 0);
+			setPinOpacity(ackPinEl, 0);
+			if (frameEl) frameEl.style.opacity = "";
+			if (line4El) line4El.style.opacity = "";
+			if (ackBgEl) ackBgEl.style.opacity = "";
+			if (ackBodyEl) ackBodyEl.style.opacity = "";
+
+			document.documentElement.classList.remove("v2-closing-desktop");
+
+			if (slide4El.parentNode !== closingWrapper) {
+				closingWrapper.appendChild(slide4El);
+				closingSwiper.update();
+			}
+			onModeChange?.();
+		}
+
+		const syncMode = () => {
+			if (canRunDesktop()) {
+				mountDesktop();
+			} else {
+				unmountDesktop();
+			}
+		};
+
+		let resizeTimer = null;
+		window.addEventListener("resize", () => {
+			if (!active) {
+				return;
+			}
+			clearTimeout(resizeTimer);
+			resizeTimer = setTimeout(() => {
+				resizeCanvas();
+				if (window.ScrollTrigger) {
+					ScrollTrigger.refresh();
+				}
+			}, 150);
+		}, { passive: true });
+
+		desktopMedia.addEventListener("change", syncMode);
+		motionMedia.addEventListener("change", syncMode);
+		syncMode();
+
+		return {
+			isActive: () => active,
+			jumpToConclusion() {
+				if (!active) {
+					return false;
+				}
+				explorers.forEach((explorer) => explorer?.closeDrawer());
+				// Position .m-closing on slide 3 (closing.line3) and preload the
+				// video so scrolling upward from Conclusion reverses seamlessly.
+				closingSwiper.slideTo(Math.max(closingSwiper.slides.length - 1, 0), 0);
+				carouselSkyTween?.kill();
+				carouselSky.t = SLIDE_SKY_T[SLIDE_SKY_T.length - 1];
+				slide0Entered = true;
+				ensureVideo();
+				const ackTop = ackSectionEl.getBoundingClientRect().top + window.scrollY;
+				mobileSections.scrollToY(ackTop + window.innerHeight * 0.84);
+				return true;
+			}
+		};
+	}
+
+	// Lands on the first screen of a chapter: its first visible section, rewound
+	// to its first slide.
 	function jumpToChapter(mobileSections, chapter) {
-		const index = mobileSections.sections.findIndex(({ el }) => el.dataset.chapter === chapter);
+		const index = mobileSections.sections.findIndex(({ el }) => el.offsetHeight > 0 && el.dataset.chapter === chapter);
 		if (index !== -1) {
 			jumpToSection(mobileSections, index);
 		}
@@ -1341,19 +1838,36 @@
 			setupCompanyExplore(ctx.impacts, ctx.themesModel || [], mobileSections)
 		];
 
-		setupChapterBar(mobileSections);
+		const chapterBar = setupChapterBar(mobileSections);
+		const desktopClosing = setupDesktopClosingTransition(mobileSections, () => chapterBar?.update());
 		setupTechImpactsTooltip();
 		document.querySelector("[data-m-hero-scroll]")?.addEventListener("click", () => {
 			mobileSections.sections[0]?.swiper?.slideNext();
 		});
+		document.querySelectorAll("[data-m-explore-next]").forEach((button) => {
+			button.addEventListener("click", () => {
+				if (mobileSections.isLocked()) {
+					return;
+				}
+				const sectionEl = button.closest(".outer-swiper, .split-section");
+				const section = mobileSections.sections.find(({ el }) => el === sectionEl);
+				section?.swiper?.slideNext();
+			});
+		});
 		// In-page links (chapter cards, the "Conclusion" link inside the nav
 		// note copy) name desktop section ids; each maps to the mobile section
-		// carrying the same data-m-anchor.
+		// carrying the same data-m-anchor (or the desktop free-scrolling
+		// #conclusion when active).
 		document.querySelector("#m-app")?.addEventListener("click", (event) => {
 			const link = event.target.closest("a[href^='#']");
 			const hash = link ? link.getAttribute("href").slice(1) : "";
+			if (hash === "conclusion" && desktopClosing?.isActive()) {
+				event.preventDefault();
+				desktopClosing.jumpToConclusion();
+				return;
+			}
 			const index = hash
-				? mobileSections.sections.findIndex(({ el }) => el.dataset.mAnchor === hash)
+				? mobileSections.sections.findIndex(({ el }) => el.offsetHeight > 0 && el.dataset.mAnchor === hash)
 				: -1;
 			if (index === -1) {
 				return;

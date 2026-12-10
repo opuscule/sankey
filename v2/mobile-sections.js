@@ -69,6 +69,10 @@
 		return el.getBoundingClientRect().top + window.scrollY;
 	}
 
+	function isVisible(el) {
+		return Boolean(el) && el.offsetHeight > 0;
+	}
+
 	function init(options = {}) {
 		const opts = { ...DEFAULTS, ...options };
 
@@ -210,12 +214,12 @@
 			// Judged by where we were aiming, not where the page is: if a fling
 			// outlasted the retries, the page still belongs on the target section
 			// and the fling-window re-pin (see "native scrolling") pulls it back.
-			lastResting = sections.findIndex(({ el }) => Math.abs(pageTop(el) - target) <= REST_TOLERANCE_PX);
+			lastResting = sections.findIndex(({ el }) => isVisible(el) && Math.abs(pageTop(el) - target) <= REST_TOLERANCE_PX);
 			syncSwiperInput();
 		}
 
 		function restingIndex() {
-			return sections.findIndex(({ el }) => Math.abs(el.getBoundingClientRect().top) <= REST_TOLERANCE_PX);
+			return sections.findIndex(({ el }) => isVisible(el) && Math.abs(el.getBoundingClientRect().top) <= REST_TOLERANCE_PX);
 		}
 
 		// Where the page goes when leaving section i past its edge: the
@@ -226,12 +230,24 @@
 			const top = pageTop(el);
 			const bottom = top + el.offsetHeight;
 			if (goingDown) {
-				const next = sections[i + 1];
+				let next = null;
+				for (let j = i + 1; j < sections.length; j++) {
+					if (isVisible(sections[j].el)) {
+						next = sections[j];
+						break;
+					}
+				}
 				if (next && Math.abs(pageTop(next.el) - bottom) <= REST_TOLERANCE_PX) return pageTop(next.el);
 				const maxScroll = document.documentElement.scrollHeight - window.innerHeight;
 				return top < maxScroll - REST_TOLERANCE_PX ? Math.min(bottom, maxScroll) : null;
 			}
-			const prev = sections[i - 1];
+			let prev = null;
+			for (let j = i - 1; j >= 0; j--) {
+				if (isVisible(sections[j].el)) {
+					prev = sections[j];
+					break;
+				}
+			}
 			if (prev && Math.abs(pageTop(prev.el) + prev.el.offsetHeight - top) <= REST_TOLERANCE_PX) return pageTop(prev.el);
 			return top > REST_TOLERANCE_PX ? Math.max(0, top - window.innerHeight) : null;
 		}
@@ -241,6 +257,7 @@
 		// With two on screen, the one reached first in that direction wins.
 		function sectionEnteringView(goingDown) {
 			return (goingDown ? sections : [...sections].reverse()).find(({ el }) => {
+				if (!isVisible(el)) return false;
 				const { top, bottom } = el.getBoundingClientRect();
 				// a few-px sliver (sub-pixel rounding, an interrupted smooth
 				// scroll) doesn't count as on screen
@@ -427,7 +444,7 @@
 			if (!touching) {
 				// Leftover fling pulling the page off the section it landed on.
 				const landed = sections[lastResting];
-				if (landed && performance.now() - lastTouchEnd < FLING_WINDOW_MS
+				if (landed && isVisible(landed.el) && performance.now() - lastTouchEnd < FLING_WINDOW_MS
 					&& Math.abs(landed.el.getBoundingClientRect().top) > 0.5) {
 					return scrollPageTo(pageTop(landed.el));
 				}
@@ -448,7 +465,7 @@
 		window.addEventListener("resize", () => {
 			clearTimeout(resizeTimer);
 			resizeTimer = setTimeout(() => {
-				if (pageScrolling || lastResting === -1 || !sections[lastResting]) return;
+				if (pageScrolling || lastResting === -1 || !sections[lastResting] || !isVisible(sections[lastResting].el)) return;
 				scrollPageTo(pageTop(sections[lastResting].el), false);
 			}, 100);
 		});
@@ -460,9 +477,15 @@
 			// For chapter links etc.: move the page onto section `index`.
 			scrollToSection(index, { smooth = true } = {}) {
 				const section = sections[index];
-				if (!section) return;
+				if (!section || !isVisible(section.el)) return;
 				lastResting = index;
 				scrollPageTo(pageTop(section.el), smooth);
+			},
+			// Move the page to an arbitrary scroll offset (e.g. a free-scrolling
+			// anchor) without intermediate Swipers catching the scroll mid-flight.
+			scrollToY(top, { smooth = true } = {}) {
+				lastResting = -1;
+				scrollPageTo(top, smooth);
 			},
 			// Freeze (true) or release (false) all page and slide movement, for
 			// overlays such as drawers. While locked, the page itself can't

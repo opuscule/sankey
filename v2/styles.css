@@ -1580,6 +1580,7 @@
 			.methodology-content {
 				display: grid;
 				gap: 1.3rem;
+				margin-bottom: 3rem;
 			}
 
 			.methodology-content h3 {
@@ -2735,7 +2736,7 @@
 
 			.bottom-sticky-nav__progress {
 				background: #fff;
-				height: 3px;
+				height: 2px;
 				pointer-events: none;
 				transform: scaleX(var(--nav-progress, 0));
 				transform-origin: left center;
