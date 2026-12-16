@@ -2793,13 +2793,16 @@
 				flex: 1 1 auto;
 			}
 
-			.bottom-sticky-nav__item--label,
-			.bottom-sticky-nav__item--explore {
+			.bottom-sticky-nav__item--label {
 				background: #fff;
 			}
 
 			.bottom-sticky-nav__item[data-nav-group="global-emissions"] {
 				background: var(--color-final-service);
+			}
+
+			.bottom-sticky-nav__item[data-nav-group="explore-emissions"] {
+				background: #F5AAAD;
 			}
 
 			.bottom-sticky-nav__item[data-nav-group="portfolio"] {
@@ -2808,6 +2811,10 @@
 
 			.bottom-sticky-nav__item[data-nav-group="technology-impacts"] {
 				background: var(--color-final-energy);
+			}
+
+			.bottom-sticky-nav__item[data-nav-group="explore-impacts"] {
+				background: #76E1C5;
 			}
 
 			.bottom-sticky-nav__item[data-nav-group="conclusion"] {

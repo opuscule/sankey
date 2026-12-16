@@ -701,28 +701,86 @@ html {
 	z-index: 1;
 }
 
-.m-explore-preview .m-explore-preview__chart {
-	flex: none;
-	inset: 50px 0 65px;
-	overflow: hidden;
-	pointer-events: none;
-	position: absolute;
-	z-index: 0;
-}
-
-.m-explore-preview__svg {
-	filter: grayscale(1) blur(1.5px);
-	opacity: 0.35;
-	pointer-events: none;
-}
-
-.m-explore-preview__svg .sankey-node {
-	cursor: default;
-	pointer-events: none;
-}
-
 .m-explore-preview__card {
 	display: none;
+}
+
+/* Explore overlay mode (pages 14 -> 15-21 and 37 -> 38-41): the live explorer
+   sits stationary behind the swiper so only the prompt/CTA slide swipes away
+   while the same background removes its grayscale/blur and becomes interactive. */
+.m-section--explore-overlay > .swiper-wrapper {
+	pointer-events: none;
+	z-index: 2;
+}
+
+.m-section--explore-overlay .m-explore-preview__cta {
+	pointer-events: auto;
+}
+
+.m-explore-stage {
+	box-sizing: border-box;
+	display: flex;
+	flex-direction: column;
+	inset: 0;
+	padding: var(--m-bar-h) 0 0;
+	position: absolute;
+	z-index: 1;
+}
+
+.m-explore-stage:focus {
+	outline: none;
+}
+
+.m-section--explore-overlay .m-explore__svg {
+	transition:
+		transform 0.45s cubic-bezier(0.33, 0, 0.2, 1),
+		filter 0.5s ease,
+		opacity 0.5s ease;
+}
+
+.m-section--explore-overlay .m-lensnav,
+.m-section--explore-overlay .m-explore__info,
+.m-section--explore-overlay .m-company,
+.m-section--explore-overlay .m-explore__bar {
+	transition: opacity 0.5s ease;
+}
+
+.m-section--explore-overlay .m-nodes-sidebar,
+.m-section--explore-overlay .m-impacts-sidebar,
+.m-section--explore-overlay .m-impacts-themes {
+	transition: filter 0.5s ease, opacity 0.5s ease;
+}
+
+.m-section--explore-overlay:not([data-active-slide="1"]) .m-explore-stage {
+	pointer-events: none;
+}
+
+.m-section--explore-overlay:not([data-active-slide="1"]) .m-explore__svg {
+	filter: grayscale(1) blur(1.5px);
+	opacity: 0.35;
+}
+
+.m-section--explore-overlay:not([data-active-slide="1"]) .m-lensnav,
+.m-section--explore-overlay:not([data-active-slide="1"]) .m-explore__info,
+.m-section--explore-overlay:not([data-active-slide="1"]) .m-company,
+.m-section--explore-overlay:not([data-active-slide="1"]) .m-explore__bar {
+	opacity: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.m-section--explore-overlay .m-explore__svg {
+		transition: transform 0.45s cubic-bezier(0.33, 0, 0.2, 1);
+	}
+
+	.m-section--explore-overlay .m-lensnav,
+	.m-section--explore-overlay .m-explore__info,
+	.m-section--explore-overlay .m-company,
+	.m-section--explore-overlay .m-explore__bar,
+	.m-section--explore-overlay .m-nodes-sidebar,
+	.m-section--explore-overlay .m-impacts-sidebar,
+	.m-section--explore-overlay .m-impacts-themes {
+		transition: none;
+	}
 }
 
 .m-explore {
@@ -1873,70 +1931,24 @@ html.v2-closing-desktop .m-methodology {
 		opacity: 0.03;
 	}
 
-	/* Chapter 1 explore lead-in slide (page 14, desktop): mirrors the 2-column
-	   node explorer geometry with a heavily blurred left prompt and a heavily
-	   desaturated, deactivated Sankey in the exact same right-column position. */
-	.m-explore-preview {
-		align-items: center;
-		box-sizing: border-box;
-		column-gap: 4%;
-		display: grid;
-		grid-template-columns: minmax(260px, 32%) minmax(0, 64%);
-		height: 100%;
-		justify-content: center;
-		padding: 0 4vw;
-		width: 100%;
+	/* Chapter 1 & 3 explore lead-ins (pages 14 and 37, desktop): only the
+	   centered prompt + CTA card lives in slide 0 and swipes away; the live
+	   explorer behind it transitions from blurred & desaturated to active. */
+	.m-section--explore-overlay .m-explore-preview__copy {
+		display: none;
 	}
 
-	.m-explore-preview__copy {
-		align-items: center;
-		display: grid;
-		grid-template-columns: minmax(0, 1fr);
-		min-height: 0;
-		padding: 0;
-		width: 100%;
-	}
-
-	.m-explore-preview__prompt {
-		color: var(--color-white);
-		filter: blur(3.5px);
-		font-size: clamp(1.25rem, 0.9rem + 0.55vw, 1.5rem);
-		font-weight: 400;
-		line-height: 1.3;
-		margin: 0;
-		max-width: 100%;
+	.m-section--explore-overlay:not([data-active-slide="1"]) .m-nodes-sidebar,
+	.m-section--explore-overlay:not([data-active-slide="1"]) .m-impacts-sidebar,
+	.m-section--explore-overlay:not([data-active-slide="1"]) .m-impacts-themes {
+		filter: grayscale(1) blur(3.5px);
 		opacity: 0.52;
-		text-wrap: balance;
 		user-select: none;
 	}
 
-	.m-explore-preview__prompt strong {
-		background: none;
-		color: inherit;
-		font-weight: 700;
-		padding: 0;
-	}
-
-	.m-explore-preview .m-explore-preview__chart {
-		height: min(78dvh, calc(100% - 8dvh));
-		inset: auto;
-		min-height: min(560px, calc(100% - 4dvh));
-		overflow: visible;
-		position: relative;
-		width: 100%;
-	}
-
-	.m-explore-preview__svg {
+	.m-section--explore-overlay:not([data-active-slide="1"]) .m-explore__svg {
 		filter: grayscale(1) blur(1.5px);
 		opacity: 0.45;
-	}
-
-	.m-explore-preview__svg .stage-header {
-		font-size: 1rem;
-	}
-
-	.m-explore-preview__svg .sankey-node text {
-		font-size: 11px;
 	}
 
 	.m-explore-preview__card {
@@ -2344,47 +2356,6 @@ html.v2-closing-desktop .m-methodology {
 
 	[data-m-explore="companies"] .m-explore__svg .sankey-node text {
 		font-size: 11px;
-	}
-
-	/* Chapter 3 explore lead-in slide (page 37, desktop): mirrors the 2-column
-	   company explorer geometry with desaturated, blurred sidebar, theme bar,
-	   and Sankey background behind the centered prompt overlay. */
-	.m-explore-preview.m-explore-preview--impacts {
-		align-items: stretch;
-		column-gap: 0;
-		display: grid;
-		grid-template-areas:
-			"sidebar themes"
-			"sidebar chart";
-		grid-template-columns: minmax(290px, 34%) minmax(0, 66%);
-		grid-template-rows: auto minmax(0, 1fr);
-		height: 100%;
-		justify-content: stretch;
-		padding: 0;
-		width: 100%;
-	}
-
-	.m-explore-preview--impacts .m-explore-preview__copy {
-		display: none;
-	}
-
-	.m-impacts-preview__sidebar,
-	.m-impacts-preview__themes {
-		filter: grayscale(1) blur(3.5px);
-		opacity: 0.52;
-		pointer-events: none;
-		user-select: none;
-	}
-
-	.m-explore-preview--impacts .m-explore-preview__chart {
-		grid-area: chart;
-		height: auto;
-		inset: auto;
-		margin: clamp(1.25rem, 3.2dvh, 2.5rem) 4vw 1.25rem 2vw;
-		min-height: 0;
-		overflow: visible;
-		position: relative;
-		width: auto;
 	}
 
 	/* Explore: the drawers open as a panel on the right; the chart stays

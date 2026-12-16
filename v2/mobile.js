@@ -68,6 +68,22 @@
 		if (visual) {
 			visual.dataset.placeholder = slide.dataset.placeholder || "";
 		}
+		const exploreStage = section.querySelector("[data-m-explore-stage]");
+		if (exploreStage) {
+			const isPreview = swiper.activeIndex === 0;
+			const previewSlide = swiper.slides[0];
+			const focusWasInPreview = !isPreview && previewSlide?.contains(document.activeElement);
+			const focusWasInStage = isPreview && exploreStage.contains(document.activeElement);
+			exploreStage.inert = isPreview;
+			if (previewSlide) {
+				previewSlide.inert = !isPreview;
+			}
+			if (focusWasInPreview) {
+				exploreStage.focus({ preventScroll: true });
+			} else if (focusWasInStage) {
+				previewSlide?.querySelector("[data-m-explore-next]")?.focus({ preventScroll: true });
+			}
+		}
 	}
 
 	// Calls `rebuild` (debounced) when `el` changes size -- rotation, or iOS's
@@ -449,17 +465,6 @@
 		let openStage = null; // the node list's expanded stage
 
 		let chart = build(svg, { onSelect });
-		const previewSvg = document.querySelector("[data-m-explore-preview]");
-		if (previewSvg) {
-			const previewCopy = previewSvg.closest(".m-explore-preview")?.querySelector(".m-explore-preview__copy");
-			const syncPreviewA11y = () => previewCopy?.setAttribute("aria-hidden", String(wideMedia.matches));
-			const buildPreview = () => {
-				syncPreviewA11y();
-				build(previewSvg, { interactive: false, idPrefix: "mx-preview-" });
-			};
-			buildPreview();
-			onResize(previewSvg.parentElement, buildPreview);
-		}
 		const pan = setupPan(root, () => chart);
 		const drawers = setupDrawers(root, mobileSections, (name) => {
 			if (name === "nodes") {
@@ -992,63 +997,12 @@
 			});
 		}
 
-		const defaultCompany = selected;
-		const previewRoot = document.querySelector("[data-m-impacts-preview]");
-		const previewSvg = previewRoot?.querySelector("[data-m-impacts-preview-chart]");
-		const previewSidebar = previewRoot?.querySelector("[data-m-impacts-preview-sidebar]");
-		const previewThemes = previewRoot?.querySelector("[data-m-impacts-preview-themes]");
-		const previewCopy = previewRoot?.querySelector(".m-explore-preview__copy");
-		const liveSidebar = root.querySelector("[data-m-impacts-sidebar]");
-
-		function syncPreviewA11y() {
-			previewCopy?.setAttribute("aria-hidden", String(wideMedia.matches));
-		}
-
-		function cloneIntoPreview(source, target) {
-			if (!source || !target) {
-				return;
-			}
-			target.innerHTML = "";
-			const clone = source.cloneNode(true);
-			clone.querySelectorAll("[id]").forEach((el) => el.removeAttribute("id"));
-			clone.querySelectorAll("[aria-labelledby]").forEach((el) => el.removeAttribute("aria-labelledby"));
-			clone.querySelectorAll("[onclick]").forEach((el) => el.removeAttribute("onclick"));
-			clone.querySelectorAll("details[name]").forEach((el) => el.removeAttribute("name"));
-			clone.querySelectorAll("a, button, summary, input, select, textarea, [tabindex]").forEach((el) => {
-				el.setAttribute("tabindex", "-1");
-			});
-			target.append(...clone.childNodes);
-		}
-
-		function syncPreviewSidebar() {
-			cloneIntoPreview(liveSidebar, previewSidebar);
-			cloneIntoPreview(themesRoot, previewThemes);
-			const stageColor = root.style.getPropertyValue("--m-stage-color");
-			if (stageColor && previewRoot) {
-				previewRoot.style.setProperty("--m-stage-color", stageColor);
-			}
-		}
-
-		function buildPreviewChart() {
-			syncPreviewA11y();
-			if (previewSvg) {
-				impacts.explore(previewSvg, { company: defaultCompany, idPrefix: "mi-preview-" });
-			}
-		}
-
 		fillInfo();
 		focus(false);
-		syncPreviewSidebar();
-		buildPreviewChart();
 		// The first build has no avoided data: it can't carve yet.
 		impacts.ready.then(() => {
 			select(selected, false);
-			syncPreviewSidebar();
-			buildPreviewChart();
 		});
-		if (previewSvg) {
-			onResize(previewSvg.parentElement, buildPreviewChart);
-		}
 		onResize(pan.viewport, () => {
 			if (wideMedia.matches && drawers.open()) {
 				drawers.set(null);
