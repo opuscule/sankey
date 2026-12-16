@@ -585,6 +585,571 @@
 		};
 	}
 
+	// --- Optional AI Growth side-journey (Explore Emissions CTA -> Chapter 2)
+	//
+	// Revealed only when the user clicks the bottom-left CTA on Explore Emissions.
+	// Slide 1 shows the live 7-stage Sankey with 4_Computing infrastructure
+	// isolated; Slides 2-9 animate a continuous GSAP-driven comparison bar chart
+	// (with clipped photo textures, dynamic 0.99 Gt dashed reference line,
+	// vertical 2025 <-> 2040 year ticker, and the Page 10 collapse/rewind back
+	// to the 2025 baseline before handing off to Chapter 2 intro).
+
+	const AI_GROWTH_DATA = {
+		baseline2025: 0.27,
+		gridMix2040: 0.29,
+		highDemandGrid: 0.99,
+		comparisonBars: [
+			{
+				key: "naturalGas",
+				value: 1.72,
+				display: "1.72 Gt",
+				labelKey: "aiGrowth.bar.naturalGas",
+				img: "ai-natural-gas.webp",
+				growStart: 0.48,
+				growEnd: 0.58,
+				dimAt: 0.61
+			},
+			{
+				key: "solarBattery",
+				value: 0.13,
+				display: "0.13 Gt",
+				labelKey: "aiGrowth.bar.solarBattery",
+				img: "ai-solar-battery.webp",
+				growStart: 0.6,
+				growEnd: 0.68,
+				dimAt: 0.7
+			},
+			{
+				key: "geothermal",
+				value: 0.43,
+				display: "0.43 Gt",
+				labelKey: "aiGrowth.bar.geothermal",
+				img: "ai-geothermal.webp",
+				growStart: 0.7,
+				growEnd: 0.76,
+				dimAt: 0.78
+			},
+			{
+				key: "solarOrbit",
+				value: 0.3,
+				display: "~0.30 Gt",
+				labelKey: "aiGrowth.bar.solarOrbit",
+				img: "ai-solar-orbit.webp",
+				growStart: 0.78,
+				growEnd: 0.85,
+				dimAt: 1.1
+			}
+		]
+	};
+
+	function setupAiGrowth(aiGrowthCtx, mobileSections, chapterBar) {
+		const section = document.querySelector("[data-m-side-journey]");
+		const ctaButton = document.querySelector("[data-m-side-journey-cta]");
+		const continueButton = section?.querySelector("[data-m-ai-continue]");
+		const sankeySvg = section?.querySelector("[data-m-ai-sankey]");
+		const barsSvg = section?.querySelector("[data-m-ai-bars]");
+		const tickerEl = section?.querySelector("[data-m-ai-ticker]");
+		const tickerTrack = section?.querySelector("[data-m-ai-ticker-track]");
+		const visualHost = section?.querySelector('[data-m-visual="ai-growth"]');
+
+		if (!section || !ctaButton || !sankeySvg || !barsSvg || !visualHost) {
+			return null;
+		}
+
+		const SVG_NS = "http://www.w3.org/2000/svg";
+		const svgEl = (tag, attrs = {}) => {
+			const node = document.createElementNS(SVG_NS, tag);
+			Object.entries(attrs).forEach(([k, v]) => node.setAttribute(k, String(v)));
+			return node;
+		};
+		const clamp01 = (v) => Math.min(Math.max(v, 0), 1);
+		const lerp = (a, b, t) => a + (b - a) * t;
+		const smoothstep = (t) => {
+			const c = clamp01(t);
+			return c * c * (3 - 2 * c);
+		};
+		const win = (p, a, b) => (b <= a ? (p >= b ? 1 : 0) : smoothstep((p - a) / (b - a)));
+
+		const sectionIndex = mobileSections.sections.findIndex(({ el }) => el === section);
+		const sectionSwiper = mobileSections.sections[sectionIndex]?.swiper || null;
+
+		// Build the persistent 2025..2040 vertical year ticker.
+		const TICKER_START = 2025;
+		const TICKER_END = 2040;
+		const TICKER_STEP = 36; // px per year row
+		const tickerRows = [];
+		if (tickerTrack) {
+			tickerTrack.innerHTML = "";
+			for (let year = TICKER_START; year <= TICKER_END; year++) {
+				const row = document.createElement("div");
+				row.className = "m-ai-ticker__row";
+				row.dataset.year = String(year);
+				const label = document.createElement("span");
+				label.className = "m-ai-ticker__year";
+				label.textContent = String(year);
+				row.append(label);
+				if (year < TICKER_END) {
+					const tick = document.createElement("span");
+					tick.className = "m-ai-ticker__line";
+					row.append(tick);
+				}
+				tickerTrack.append(row);
+				tickerRows.push({ year, row, label });
+			}
+		}
+
+		let sankeyChart = null;
+		let barsView = null;
+		let builtOnce = false;
+		const clock = { p: 0 };
+		let tween = null;
+
+		function appendMultilineText(textEl, str, x, lineHeightEm = 1.2) {
+			textEl.textContent = "";
+			const lines = String(str || "").split("\n");
+			lines.forEach((line, idx) => {
+				const tspan = svgEl("tspan", {
+					x: String(x),
+					dy: idx === 0 ? "0" : `${lineHeightEm}em`
+				});
+				tspan.textContent = line;
+				textEl.append(tspan);
+			});
+		}
+
+		function buildBarsView() {
+			const rect = visualHost.getBoundingClientRect();
+			const w = Math.max(360, Math.floor(rect.width));
+			const h = Math.max(360, Math.floor(rect.height));
+
+			barsSvg.setAttribute("viewBox", `0 0 ${w} ${h}`);
+			barsSvg.setAttribute("width", String(w));
+			barsSvg.setAttribute("height", String(h));
+			barsSvg.innerHTML = "";
+
+			const maxGt = Math.max(
+				AI_GROWTH_DATA.highDemandGrid,
+				...AI_GROWTH_DATA.comparisonBars.map((bar) => bar.value)
+			);
+			// Chart geometry: left title block + 5 cleanly spaced columns.
+			const titleAreaW = Math.min(200, Math.max(135, Math.round(w * 0.24)));
+			const chartRightPad = Math.max(20, Math.round(w * 0.05));
+			const colsAreaW = Math.max(220, w - titleAreaW - chartRightPad);
+			const colCount = 1 + AI_GROWTH_DATA.comparisonBars.length;
+			const barW = Math.min(58, Math.max(34, Math.round(colsAreaW / (colCount * 1.85))));
+			const colGap = Math.min(34, Math.max(14, Math.round((colsAreaW - colCount * barW) / Math.max(colCount - 1, 1) * 0.62)));
+			const totalColsW = colCount * barW + (colCount - 1) * colGap;
+			const startX = titleAreaW + Math.max(16, Math.round((colsAreaW - totalColsW) * 0.35));
+			const baselineY = Math.round(h * 0.8);
+			const topPad = Math.round(h * 0.16);
+			const maxBarH = Math.max(180, baselineY - topPad);
+			const gtToPx = (gt) => (gt / maxGt) * maxBarH;
+
+			const defs = svgEl("defs");
+			barsSvg.append(defs);
+
+			// Left label ("Powering / Computing / infrastructure"), anchored beside Bar 1.
+			const titleX = Math.max(8, startX - Math.min(165, Math.max(125, Math.round(w * 0.18))));
+			const titleY = baselineY - Math.max(46, Math.round(gtToPx(AI_GROWTH_DATA.baseline2025) * 0.72));
+			const titleEl = svgEl("text", {
+				class: "m-ai-bars__title",
+				x: String(titleX),
+				y: String(titleY)
+			});
+			appendMultilineText(titleEl, siteCopy("aiGrowth.chartTitle"), titleX, 1.18);
+			barsSvg.append(titleEl);
+
+			// Horizontal dashed benchmark line tracking Bar 1's top edge.
+			const refLine = svgEl("line", {
+				class: "m-ai-bars__refline",
+				x1: String(startX - 18),
+				x2: String(startX + totalColsW + 24),
+				y1: String(baselineY),
+				y2: String(baselineY)
+			});
+			barsSvg.append(refLine);
+
+			// Comparison bars (rendered BEFORE Bar 1 so they tuck behind Bar 1 during collapse).
+			const compGroup = svgEl("g", { class: "m-ai-bars__comparisons" });
+			barsSvg.append(compGroup);
+
+			const compEls = AI_GROWTH_DATA.comparisonBars.map((bar, idx) => {
+				const colX = startX + (idx + 1) * (barW + colGap);
+				const fullH = Math.max(8, gtToPx(bar.value));
+				const clipId = `ai-bar-clip-${bar.key}`;
+				const clipPath = svgEl("clipPath", { id: clipId });
+				const clipRect = svgEl("rect", {
+					x: String(colX),
+					y: String(baselineY),
+					width: String(barW),
+					height: "0"
+				});
+				clipPath.append(clipRect);
+				defs.append(clipPath);
+
+				const g = svgEl("g", { class: "m-ai-bars__col" });
+				const imgWrap = svgEl("g", { "clip-path": `url(#${clipId})` });
+				// Slight overscan gives crisp full-bleed slicing at any bar height.
+				const imgH = Math.max(fullH, 60);
+				const img = svgEl("image", {
+					href: bar.img,
+					x: String(colX),
+					y: String(baselineY - imgH),
+					width: String(barW),
+					height: String(imgH),
+					preserveAspectRatio: "xMidYMid slice"
+				});
+				imgWrap.append(img);
+
+				const valText = svgEl("text", {
+					class: "m-ai-bars__value",
+					x: String(colX + barW / 2),
+					y: String(baselineY - fullH - 10),
+					"text-anchor": "middle"
+				});
+				valText.textContent = bar.display;
+
+				const labelText = svgEl("text", {
+					class: "m-ai-bars__label",
+					x: String(colX + barW / 2),
+					y: String(baselineY + 20),
+					"text-anchor": "middle"
+				});
+				appendMultilineText(labelText, siteCopy(bar.labelKey), colX + barW / 2, 1.2);
+
+				g.append(imgWrap, valText, labelText);
+				compGroup.append(g);
+
+				return {
+					bar,
+					colX,
+					fullH,
+					g,
+					clipRect,
+					valText,
+					labelText
+				};
+			});
+
+			// Bar 1 (Computing infrastructure baseline / grid mix) on top.
+			const bar1Group = svgEl("g", { class: "m-ai-bars__primary" });
+			const bar1Rect = svgEl("rect", {
+				class: "m-ai-bars__rect m-ai-bars__rect--primary",
+				x: String(startX),
+				y: String(baselineY),
+				width: String(barW),
+				height: "0"
+			});
+			const bar1Value = svgEl("text", {
+				class: "m-ai-bars__value",
+				x: String(startX + barW / 2),
+				y: String(baselineY - 10),
+				"text-anchor": "middle"
+			});
+			const bar1Label = svgEl("text", {
+				class: "m-ai-bars__label",
+				x: String(startX + barW / 2),
+				y: String(baselineY + 20),
+				"text-anchor": "middle"
+			});
+			bar1Group.append(bar1Rect, bar1Value, bar1Label);
+			barsSvg.append(bar1Group);
+
+			const focusBox = sankeyChart?.nodeBox?.(aiGrowthCtx?.focusNodeId) || null;
+			const startBox = focusBox
+				? {
+					x: (focusBox.x / Math.max(focusBox.viewW, 1)) * w,
+					y: (focusBox.y / Math.max(focusBox.viewH, 1)) * h,
+					width: (focusBox.width / Math.max(focusBox.viewW, 1)) * w,
+					height: (focusBox.height / Math.max(focusBox.viewH, 1)) * h
+				}
+				: null;
+
+			return {
+				w,
+				h,
+				startX,
+				barW,
+				totalColsW,
+				baselineY,
+				gtToPx,
+				titleEl,
+				refLine,
+				compEls,
+				bar1Rect,
+				bar1Value,
+				bar1Label,
+				startBox
+			};
+		}
+
+		function drawTicker(p) {
+			if (!tickerEl || !tickerTrack || !tickerRows.length) {
+				return;
+			}
+			// Visible on Slides 2-4 (0.14..0.33) and Slide 11 rewind (0.89..1.00).
+			let opacity = 0;
+			if (p < 0.44) {
+				opacity = win(p, 0.06, 0.13) * (1 - win(p, 0.34, 0.41));
+			} else {
+				opacity = win(p, 0.89, 0.93);
+			}
+			tickerEl.style.opacity = opacity.toFixed(3);
+			tickerEl.style.visibility = opacity <= 0.005 ? "hidden" : "visible";
+
+			let yearFloat = TICKER_START;
+			if (p <= 0.14) {
+				yearFloat = TICKER_START;
+			} else if (p <= 0.28) {
+				yearFloat = lerp(TICKER_START, TICKER_END, win(p, 0.14, 0.28));
+			} else if (p <= 0.89) {
+				yearFloat = TICKER_END;
+			} else {
+				yearFloat = lerp(TICKER_END, TICKER_START, win(p, 0.9, 0.99));
+			}
+
+			// Center active year inside the 228px viewport's highlight box.
+			const viewportH = tickerEl.querySelector(".m-ai-ticker__viewport")?.clientHeight || 228;
+			const centerOffset = viewportH / 2 - TICKER_STEP / 2;
+			const offsetY = centerOffset - (yearFloat - TICKER_START) * TICKER_STEP;
+			tickerTrack.style.transform = `translate3d(0, ${offsetY.toFixed(2)}px, 0)`;
+
+			tickerRows.forEach(({ year, row }) => {
+				const dist = Math.abs(year - yearFloat);
+				const alpha = Math.max(0.14, 1 - dist * 0.2);
+				row.style.opacity = alpha.toFixed(3);
+				row.classList.toggle("is-active", dist < 0.45);
+			});
+		}
+
+		function draw(p) {
+			drawTicker(p);
+
+			const sankeyOut = win(p, 0.0, 0.08);
+			sankeySvg.style.opacity = (1 - sankeyOut).toFixed(3);
+			sankeySvg.style.visibility = sankeyOut >= 0.995 ? "hidden" : "visible";
+
+			const barsIn = win(p, 0.03, 0.13);
+			barsSvg.style.opacity = barsIn.toFixed(3);
+			barsSvg.style.visibility = barsIn <= 0.005 ? "hidden" : "visible";
+
+			if (!barsView) {
+				return;
+			}
+
+			const {
+				startX,
+				barW,
+				totalColsW,
+				baselineY,
+				gtToPx,
+				titleEl,
+				refLine,
+				compEls,
+				bar1Rect,
+				bar1Value,
+				bar1Label,
+				startBox
+			} = barsView;
+
+			// Bar 1 Gt across the full story: 0.27 -> 0.29 -> 0.99 -> 0.27.
+			let gt1 = AI_GROWTH_DATA.baseline2025;
+			if (p <= 0.33) {
+				gt1 = lerp(AI_GROWTH_DATA.baseline2025, AI_GROWTH_DATA.gridMix2040, win(p, 0.15, 0.27));
+			} else if (p <= 0.89) {
+				gt1 = lerp(AI_GROWTH_DATA.gridMix2040, AI_GROWTH_DATA.highDemandGrid, win(p, 0.34, 0.46));
+			} else {
+				gt1 = lerp(AI_GROWTH_DATA.highDemandGrid, AI_GROWTH_DATA.baseline2025, win(p, 0.9, 0.99));
+			}
+
+			const targetH1 = Math.max(6, gtToPx(gt1));
+			const targetY1 = baselineY - targetH1;
+			const morphT = win(p, 0.02, 0.13);
+
+			// Morph from 4_Computing infrastructure's Sankey rect into Bar 1 on Slide 1 -> 2.
+			const b1X = startBox && p < 0.14 ? lerp(startBox.x, startX, morphT) : startX;
+			const b1Y = startBox && p < 0.14 ? lerp(startBox.y, targetY1, morphT) : targetY1;
+			const b1W = startBox && p < 0.14 ? lerp(startBox.width, barW, morphT) : barW;
+			const b1H = startBox && p < 0.14 ? lerp(startBox.height, targetH1, morphT) : targetH1;
+
+			bar1Rect.setAttribute("x", b1X.toFixed(2));
+			bar1Rect.setAttribute("y", b1Y.toFixed(2));
+			bar1Rect.setAttribute("width", b1W.toFixed(2));
+			bar1Rect.setAttribute("height", b1H.toFixed(2));
+
+			const chromeIn = win(p, 0.07, 0.14);
+			const bar1Dimmed = p >= 0.5 && p <= 0.95;
+			const bar1TextColor = bar1Dimmed ? "var(--color-device)" : "var(--color-white)";
+
+			titleEl.style.opacity = chromeIn.toFixed(3);
+			bar1Value.style.opacity = chromeIn.toFixed(3);
+			bar1Value.style.fill = bar1TextColor;
+			bar1Value.textContent = `${gt1.toFixed(2)} Gt`;
+			bar1Value.setAttribute("y", (targetY1 - 10).toFixed(2));
+
+			bar1Label.style.opacity = chromeIn.toFixed(3);
+			bar1Label.style.fill = bar1TextColor;
+			bar1Label.textContent = p >= 0.21 && p <= 0.95
+				? siteCopy("aiGrowth.bar.gridMix")
+				: siteCopy("aiGrowth.bar.baseline");
+
+			// Dashed reference line spans across comparison columns during Slides 2-10,
+			// then shortens neatly back around Bar 1 on Slide 11 (PDF Page 11).
+			const fullRefEnd = startX + totalColsW + 24;
+			const shortRefEnd = startX + barW + 24;
+			const refShorten = win(p, 0.91, 0.99);
+			const refX2 = lerp(fullRefEnd, shortRefEnd, refShorten);
+			refLine.style.opacity = (chromeIn * 0.85).toFixed(3);
+			refLine.setAttribute("y1", targetY1.toFixed(2));
+			refLine.setAttribute("y2", targetY1.toFixed(2));
+			refLine.setAttribute("x2", refX2.toFixed(2));
+
+			// Photo-clipped comparison bars + PDF Page 10 leftward collapse behind Bar 1.
+			const collapseSlide = win(p, 0.89, 0.96);
+			const collapseFade = win(p, 0.91, 0.97);
+			const collapseLabelsOut = 1 - win(p, 0.89, 0.92);
+
+			compEls.forEach(({ bar, colX, fullH, g, clipRect, valText, labelText }) => {
+				const growT = win(p, bar.growStart, bar.growEnd);
+				if (growT <= 0.001 || collapseFade >= 0.999) {
+					g.style.opacity = "0";
+					g.style.visibility = "hidden";
+					return;
+				}
+				g.style.visibility = "visible";
+
+				// As the bar slides behind Bar 1, smoothly cap its height so tall bars
+				// (like natural gas) never poke out above Bar 1 while shrinking.
+				const grownH = fullH * growT;
+				const collapsedH = Math.min(grownH, targetH1);
+				const activeH = lerp(grownH, collapsedH, collapseSlide);
+				const dx = (startX - colX) * collapseSlide;
+
+				g.setAttribute("transform", `translate(${dx.toFixed(2)}, 0)`);
+				g.style.opacity = (1 - collapseFade).toFixed(3);
+
+				clipRect.setAttribute("y", (baselineY - activeH).toFixed(2));
+				clipRect.setAttribute("height", Math.max(0, activeH).toFixed(2));
+
+				const labelOpacity = clamp01(growT * 1.4) * collapseLabelsOut;
+				const dimmed = p >= bar.dimAt;
+				const color = dimmed ? "var(--color-device)" : "var(--color-white)";
+
+				valText.style.opacity = labelOpacity.toFixed(3);
+				valText.style.fill = color;
+				valText.setAttribute("y", (baselineY - activeH - 10).toFixed(2));
+
+				labelText.style.opacity = labelOpacity.toFixed(3);
+				labelText.style.fill = color;
+			});
+		}
+
+		function rebuild() {
+			if (section.hidden) {
+				return;
+			}
+			sankeyChart = aiGrowthCtx?.sankey ? aiGrowthCtx.sankey(sankeySvg) : null;
+			barsView = buildBarsView();
+			builtOnce = true;
+			draw(clock.p);
+		}
+
+		function go(target, animate, enter = {}) {
+			tween?.kill();
+			if (!animate || reduceMotion || !window.gsap) {
+				clock.p = target;
+				draw(target);
+				return;
+			}
+			const duration = enter.duration ?? Math.min(1.8, 0.55 + Math.abs(target - clock.p) * 3.5);
+			tween = gsap.to(clock, {
+				p: target,
+				duration,
+				delay: enter.delay ?? 0,
+				ease: enter.ease ?? "sine.inOut",
+				onUpdate: () => draw(clock.p)
+			});
+		}
+
+		function slideTiming(slide) {
+			const data = slide?.dataset || {};
+			return {
+				duration: data.mDuration ? Number(data.mDuration) : undefined,
+				delay: data.mDelay ? Number(data.mDelay) : undefined,
+				ease: data.mEase
+			};
+		}
+
+		onResize(visualHost, () => {
+			if (!section.hidden) {
+				rebuild();
+			}
+		});
+
+		// Enter side-journey from the Explore Emissions bottom-left CTA.
+		ctaButton.addEventListener("click", () => {
+			if (mobileSections.isLocked() || sectionIndex === -1 || !sectionSwiper) {
+				return;
+			}
+			if (section.hidden) {
+				section.hidden = false;
+				sectionSwiper.update();
+				sectionSwiper.slideTo(0, 0);
+				syncSlideState(sectionSwiper);
+				clock.p = 0;
+				rebuild();
+				if (window.ScrollTrigger) {
+					ScrollTrigger.refresh();
+				}
+			} else if (!builtOnce) {
+				rebuild();
+			}
+			chapterBar?.update?.();
+			mobileSections.scrollToSection(sectionIndex, { smooth: true });
+			section.focus({ preventScroll: true });
+		});
+
+		// Final slide "scroll to continue" button advances directly to Chapter 2 intro.
+		continueButton?.addEventListener("click", () => {
+			if (mobileSections.isLocked() || sectionIndex === -1) {
+				return;
+			}
+			const nextIndex = mobileSections.sections.findIndex(
+				({ el }, idx) => idx > sectionIndex && el.offsetHeight > 0
+			);
+			if (nextIndex !== -1) {
+				mobileSections.scrollToSection(nextIndex, { smooth: true });
+			}
+		});
+
+		return {
+			el: section,
+			owns: (swiper) => swiper.el.closest(".m-section") === section,
+			show(swiper, animate) {
+				if (section.hidden) {
+					return;
+				}
+				const slide = swiper.slides[swiper.activeIndex];
+				const step = swiper.activeIndex - (swiper.previousIndex ?? swiper.activeIndex);
+				const target = Number(slide?.dataset.mProgress) || 0;
+				go(target, animate && Math.abs(step) <= 1, step === 1 ? slideTiming(slide) : {});
+			},
+			handleScrollEnd({ section: restingSection }) {
+				if (section.hidden || restingSection?.el === section) {
+					return;
+				}
+				tween?.kill();
+				const collapsed = mobileSections.collapseSection(section);
+				if (collapsed) {
+					if (window.ScrollTrigger) {
+						ScrollTrigger.refresh();
+					}
+					chapterBar?.update?.();
+				}
+			}
+		};
+	}
+
 	// --- Chapter 3 Fervo walk (pages 33-36)
 	//
 	// Fervo's node as a bar that fills to its avoided share (33-34), its
@@ -1128,16 +1693,22 @@
 			const meta = blocks.map((el, idx) => {
 				const top = el.getBoundingClientRect().top + scrollY;
 				const swiper = swiperByEl.get(el) || null;
+				const freeze = el.hasAttribute("data-progress-freeze");
 				const units = swiper
 					? Math.max(1, swiper.slides.length)
 					: idx === blocks.length - 1
 						? Math.max(1, Math.max(maxScroll - top, 0) / vh)
 						: Math.max(1, el.offsetHeight / vh);
-				return { el, chapter: el.dataset.chapter, top, swiper, units, offset: 0 };
+				return { el, chapter: el.dataset.chapter, top, swiper, units, offset: 0, freeze };
 			});
 
+			// Frozen side-journey sections must not alter the slide count or scale of
+			// their parent chapter's progress segment.
 			const chapterTotals = new Map();
 			meta.forEach((entry) => {
+				if (entry.freeze) {
+					return;
+				}
 				const prev = chapterTotals.get(entry.chapter) || 0;
 				entry.offset = prev;
 				chapterTotals.set(entry.chapter, prev + entry.units);
@@ -1154,6 +1725,15 @@
 			};
 
 			const currentPosFor = (entry, useScrollForFree) => {
+				if (entry.freeze) {
+					const idx = meta.indexOf(entry);
+					for (let j = idx - 1; j >= 0; j--) {
+						if (!meta[j].freeze) {
+							return currentPosFor(meta[j], false);
+						}
+					}
+					return 0;
+				}
 				if (entry.swiper) {
 					return navPos(entry, entry.swiper.activeIndex);
 				}
@@ -1178,12 +1758,16 @@
 				const a = meta[i];
 				const b = meta[i + 1];
 				if (scrollY >= a.top && scrollY < b.top) {
+					const posA = currentPosFor(a, false);
+					// Hold strictly frozen while resting on a [data-progress-freeze] block.
+					if (a.freeze && Math.abs(scrollY - a.top) <= 2) {
+						return posA;
+					}
 					const span = Math.max(b.top - a.top, 1);
 					const t = Math.min(Math.max((scrollY - a.top) / span, 0), 1);
 					// For a non-final free-scrolling block (e.g. desktop closing
 					// transition), interpolate linearly from its start (0) to the
 					// next block's start so scroll progress isn't double-counted.
-					const posA = currentPosFor(a, false);
 					const posB = currentPosFor(b, false);
 					return posA + (posB - posA) * t;
 				}
@@ -1770,9 +2354,10 @@
 		const narrative = setupNarrative(ctx.chapter1?.narrative);
 		const finale = setupPortfolioFinale(ctx.portfolioFinale);
 		const walk = setupImpactsWalk(ctx.impacts);
+		let aiGrowth = null;
 		const onSlide = (animate) => (swiper) => {
 			syncSlideState(swiper);
-			[narrative, finale, walk].forEach((scene) => {
+			[narrative, finale, walk, aiGrowth].forEach((scene) => {
 				if (scene?.owns(swiper)) {
 					scene.show(swiper, animate);
 				}
@@ -1785,6 +2370,9 @@
 					init: onSlide(false),
 					slideChange: onSlide(true)
 				}
+			},
+			onScrollEnd: (detail) => {
+				aiGrowth?.handleScrollEnd?.(detail);
 			}
 		});
 		explorers = [
@@ -1793,6 +2381,7 @@
 		];
 
 		const chapterBar = setupChapterBar(mobileSections);
+		aiGrowth = setupAiGrowth(ctx.aiGrowth, mobileSections, chapterBar);
 		const desktopClosing = setupDesktopClosingTransition(mobileSections, () => chapterBar?.update());
 		setupTechImpactsTooltip();
 		document.querySelector("[data-m-hero-scroll]")?.addEventListener("click", () => {

@@ -45,6 +45,8 @@
 		swiperOptions: {},
 		// Merged into every horizontal .inner-swiper's config.
 		innerSwiperOptions: {},
+		// Optional callback fired when a programmatic page move settles.
+		onScrollEnd: null,
 	};
 
 	// A section counts as "resting" when its top is within this many px of
@@ -166,6 +168,9 @@
 		// --- page moves
 
 		let pageScrolling = false;
+		// Suppresses scroll-listener snap/fling handling during a synchronous
+		// instant scroll compensation (e.g., collapsing a hidden side-journey).
+		let suppressScroll = false;
 		// setLocked(true): an overlay (a drawer) owns input; no swipe, wheel or
 		// scroll moves the page or any swiper until it's unlocked.
 		let locked = false;
@@ -216,6 +221,7 @@
 			// and the fling-window re-pin (see "native scrolling") pulls it back.
 			lastResting = sections.findIndex(({ el }) => isVisible(el) && Math.abs(pageTop(el) - target) <= REST_TOLERANCE_PX);
 			syncSwiperInput();
+			opts.onScrollEnd?.({ restingIndex: lastResting, section: sections[lastResting] || null });
 		}
 
 		function restingIndex() {
@@ -438,6 +444,10 @@
 		}
 
 		window.addEventListener("scroll", () => {
+			if (suppressScroll) {
+				lastScrollY = window.scrollY;
+				return;
+			}
 			if (window.scrollY !== lastScrollY) scrollDirectionDown = window.scrollY > lastScrollY;
 			lastScrollY = window.scrollY;
 			if (pageScrolling) return;
@@ -497,6 +507,34 @@
 				syncSwiperInput();
 			},
 			isLocked: () => locked,
+			// Hide an optional inline section (such as a branching side-journey)
+			// and preserve the user's exact viewport position if the page sits
+			// below it, accounting for browsers with or without CSS scroll anchoring.
+			collapseSection(el) {
+				if (!el || el.hidden || pageScrolling) return false;
+				const scrollBefore = window.scrollY;
+				const elTop = pageTop(el);
+				const elHeight = el.offsetHeight;
+				const below = scrollBefore > elTop + REST_TOLERANCE_PX;
+				const pinnedEl = lastResting !== -1 && sections[lastResting]?.el !== el
+					? sections[lastResting].el
+					: null;
+				el.hidden = true;
+				if (below && elHeight > 0) {
+					const nextY = pinnedEl && isVisible(pinnedEl)
+						? pageTop(pinnedEl)
+						: Math.max(0, scrollBefore - elHeight);
+					if (Math.abs(window.scrollY - nextY) > 0.5) {
+						suppressScroll = true;
+						window.scrollTo({ top: nextY, behavior: "instant" });
+						lastScrollY = window.scrollY;
+						requestAnimationFrame(() => { suppressScroll = false; });
+					}
+				}
+				lastResting = restingIndex();
+				syncSwiperInput();
+				return true;
+			},
 		};
 	}
 

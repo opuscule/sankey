@@ -3,7 +3,7 @@
 	const siteCopy = window.siteCopy;
 	// "desktop" | "mobile", decided once in <head>; view.js reloads on change.
 	const VIEW = document.documentElement.dataset.view === "mobile" ? "mobile" : "desktop";
-	const initPath = "init-11102026.json";
+	const initPath = "init-12162026.json";
 	const baselinesPath = "baselines-11102026.json";
 	const nodeDetailsPath = "node_details-11102026.json";
 	const avoidedPath = "avoided-11102026.json";
@@ -1056,6 +1056,19 @@
 				chapter1: {
 					narrative: (svgEl) => render({ el: svgEl, mobile: true, compact: isCompactLayout(), idPrefix: "mn-" }),
 					explore: (svgEl, options) => renderExploreChart(svgEl, { ...options, compact: isCompactLayout() })
+				},
+				// Optional AI Growth side-journey (Explore Emissions CTA -> Chapter 2).
+				aiGrowth: {
+					focusNodeId: "4_Computing infrastructure",
+					sankey: (svgEl) => {
+						const chart = renderExploreChart(svgEl, {
+							compact: isCompactLayout(),
+							interactive: false,
+							idPrefix: "ma-"
+						});
+						chart.select("4_Computing infrastructure");
+						return chart;
+					}
 				},
 				// The page-30 finale chart, built (and rebuilt on resize) by mobile.js.
 				portfolioFinale: (svgEl) => renderThemesSankey({ el: svgEl, mobile: true, compact: isCompactLayout() }),
@@ -6619,6 +6632,13 @@
 			lensesOnScreen,
 			select,
 			selectedId: () => selectedId,
+			nodeBox(id) {
+				const node = graph.nodes.find((entry) => entry.id === id);
+				if (!node) {
+					return null;
+				}
+				return { x: node.x0, y: node.y0, width: nodeW, height: nodeH(node), viewW: width, viewH: height };
+			},
 			// Per stage, its nodes top to bottom: the node list drawer's contents.
 			stages: Object.keys(STAGE_META).map((key) => {
 				const stage = Number(key);

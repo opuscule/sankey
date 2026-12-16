@@ -18,7 +18,7 @@ A static single-page interactive data visualisation showing global greenhouse ga
 | `styles.css` | All layout and visual styles |
 | `main.js` | Sankey data loading, layout, scroll animation, and interaction (single IIFE) |
 
-Data is loaded at runtime from `init-11102026.json` (node metadata, plus the
+Data is loaded at runtime from `init-12162026.json` (node metadata, plus the
 portfolio company roster and themes) and
 `baselines-11102026.json` (scenario flow values, covering `2025` and `2040A`) in
 the repo root. `node_details-11102026.json` (per-node full
@@ -121,7 +121,7 @@ Copy lives in each scene's `copy` (HTML allowed). Coloured keywords use
 
 ### Data pipeline
 
-1. `loadAndRender()` fetches `init-11102026.json` and `baselines-11102026.json`, then passes both to `buildGraph()`.
+1. `loadAndRender()` fetches `init-12162026.json` and `baselines-11102026.json`, then passes both to `buildGraph()`.
 2. `buildGraph()` creates node/link objects from JSON contracts:
   - node stage/order/group/description come from `init.nodes.nodes[]`
   - link values come from `baselines.links[]` under the active scenario key (default `2025`)
@@ -369,7 +369,7 @@ starfield via the `--page-bg-shift` custom property.
 | Node/link colours | `styles.css` — `:root` CSS variables + `.sankey-node.stage-N rect` |
 | Node click interaction | `main.js` — `applySelection()`, `applyDirectSelection()`, `chainLinksFor()`; CSS `.is-interactive` + `.sankey-chain` rules |
 | Hero animation | `index.html` — inline `<script>` after `gsap.registerPlugin` |
-| Data | `init-11102026.json` + `baselines-11102026.json` + `node_details-11102026.json` |
+| Data | `init-12162026.json` + `baselines-11102026.json` + `node_details-11102026.json` |
 
 ---
 

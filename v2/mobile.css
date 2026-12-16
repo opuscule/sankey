@@ -12,8 +12,11 @@
 }
 
 /* The page scroll is driven by mobile-sections.js; a smooth CSS default
-   would turn its instant re-pins into visible glides. */
-html {
+   would turn its instant re-pins into visible glides, and browser CSS scroll
+   anchoring would double-adjust scrollY when a side-journey collapses. */
+html,
+body {
+	overflow-anchor: none;
 	scroll-behavior: auto;
 }
 
@@ -1872,11 +1875,276 @@ html.v2-closing-desktop .m-methodology {
 	}
 
 	.m-nodes-sidebar {
+		align-self: stretch;
+		box-sizing: border-box;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		grid-template-rows: minmax(0, 1fr) auto;
+		min-height: 0;
+		padding: clamp(24px, 5dvh, 52px) 0;
+		row-gap: 1.5rem;
+		width: 100%;
+	}
+
+	.m-nodes-sidebar__main {
 		align-items: center;
 		display: grid;
 		grid-template-columns: minmax(0, 1fr);
 		min-height: 0;
 		width: 100%;
+	}
+
+	.m-nodes-cta {
+		align-self: end;
+		appearance: none;
+		background: rgb(255 255 255 / 0.045);
+		border: 1px solid rgb(255 255 255 / 0.14);
+		border-radius: 0;
+		box-sizing: border-box;
+		color: var(--color-white);
+		cursor: pointer;
+		display: flex;
+		flex-direction: column;
+		font-family: inherit;
+		gap: 0.45rem;
+		max-width: 340px;
+		padding: 1.05rem 1.2rem;
+		text-align: left;
+		transition: background-color 180ms ease, border-color 180ms ease;
+		width: 100%;
+	}
+
+	.m-nodes-cta:hover,
+	.m-nodes-cta:focus-visible {
+		background: rgb(255 255 255 / 0.09);
+		border-color: rgb(255 255 255 / 0.42);
+	}
+
+	.m-nodes-cta__title {
+		color: var(--color-white);
+		font-size: clamp(0.95rem, 0.85rem + 0.25vw, 1.05rem);
+		font-weight: 700;
+		line-height: 1.25;
+	}
+
+	.m-nodes-cta__body {
+		color: rgb(255 255 255 / 0.78);
+		font-size: clamp(0.84rem, 0.78rem + 0.15vw, 0.92rem);
+		font-weight: 400;
+		line-height: 1.4;
+	}
+
+	.m-nodes-cta__action {
+		align-items: center;
+		color: var(--color-final-service);
+		display: inline-flex;
+		font-size: clamp(0.84rem, 0.78rem + 0.15vw, 0.92rem);
+		font-weight: 600;
+		gap: 0.35rem;
+		line-height: 1.2;
+		margin-top: 0.25rem;
+	}
+
+	.m-nodes-cta__arrow {
+		display: inline-block;
+		transition: transform 180ms ease;
+	}
+
+	.m-nodes-cta:hover .m-nodes-cta__arrow,
+	.m-nodes-cta:focus-visible .m-nodes-cta__arrow {
+		transform: translateX(4px);
+	}
+
+	/* Optional AI Growth side-journey (desktop wide landscape). */
+	.m-ai-growth .split-top {
+		padding: calc(var(--m-bar-h) + 5dvh) 4vw 6dvh 2vw;
+	}
+
+	.m-ai-growth .split-slide-content {
+		align-items: flex-start;
+		justify-content: center;
+		padding: var(--m-bar-h) 2vw 0 4vw;
+	}
+
+	.m-ai-ticker {
+		left: 4vw;
+		pointer-events: none;
+		position: absolute;
+		top: calc(var(--m-bar-h) + 5dvh);
+		width: 68px;
+		z-index: 3;
+	}
+
+	.m-ai-ticker__viewport {
+		height: 228px;
+		mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+		-webkit-mask-image: linear-gradient(to bottom, transparent 0%, #000 18%, #000 82%, transparent 100%);
+		overflow: hidden;
+		position: relative;
+		width: 100%;
+	}
+
+	.m-ai-ticker__frame {
+		border: 1px solid var(--color-white);
+		box-sizing: border-box;
+		height: 26px;
+		left: 50%;
+		position: absolute;
+		top: 50%;
+		transform: translate(-50%, -50%);
+		width: 58px;
+		z-index: 2;
+	}
+
+	.m-ai-ticker__track {
+		display: flex;
+		flex-direction: column;
+		left: 0;
+		position: absolute;
+		top: 0;
+		width: 100%;
+		will-change: transform;
+	}
+
+	.m-ai-ticker__row {
+		align-items: center;
+		box-sizing: border-box;
+		display: flex;
+		flex-direction: column;
+		height: 36px;
+		justify-content: center;
+		position: relative;
+	}
+
+	.m-ai-ticker__year {
+		color: var(--color-white);
+		font-size: 0.875rem;
+		font-variant-numeric: tabular-nums;
+		font-weight: 400;
+		line-height: 1;
+	}
+
+	.m-ai-ticker__row.is-active .m-ai-ticker__year {
+		font-weight: 700;
+	}
+
+	.m-ai-ticker__line {
+		background: rgb(255 255 255 / 0.35);
+		bottom: -6px;
+		height: 12px;
+		left: 50%;
+		position: absolute;
+		transform: translateX(-50%);
+		width: 1px;
+	}
+
+	.m-ai-copy {
+		display: flex;
+		flex-direction: column;
+		max-width: 100%;
+		text-align: left;
+		width: 100%;
+	}
+
+	.m-ai-copy--with-ticker {
+		padding-top: min(215px, 26dvh);
+	}
+
+	.m-ai-copy--has-footnote {
+		box-sizing: border-box;
+		display: grid;
+		grid-template-rows: minmax(0, 1fr) auto;
+		height: 100%;
+		padding: clamp(24px, 5dvh, 48px) 0;
+		row-gap: 1.5rem;
+	}
+
+	.m-ai-copy__group {
+		align-self: center;
+		display: flex;
+		flex-direction: column;
+	}
+
+	.m-ai-copy__eyebrow {
+		color: var(--color-final-service);
+		font-size: 0.875rem;
+		font-weight: 700;
+		letter-spacing: 0.01em;
+		line-height: 1.2;
+		margin: 0 0 0.75rem;
+	}
+
+	.m-ai-copy__heading {
+		color: var(--color-final-service);
+		font-size: clamp(1.25rem, 0.9rem + 0.55vw, 1.5rem);
+		font-weight: 700;
+		line-height: 1.25;
+		margin: 0 0 1.15rem;
+	}
+
+	.m-ai-copy__body p {
+		margin: 0 0 1.05em;
+	}
+
+	.m-ai-copy__body p:last-child {
+		margin-bottom: 0;
+	}
+
+	.m-ai-copy__footnote {
+		align-self: end;
+		color: rgb(244 250 255 / 0.65);
+		font-size: 11px;
+		line-height: 1.45;
+		margin: 0;
+		max-width: 46ch;
+		text-wrap: pretty;
+	}
+
+	.m-ai-copy__continue {
+		align-self: flex-start;
+		appearance: none;
+		background: transparent;
+		border: 0;
+		color: rgb(255 255 255 / 0.85);
+		cursor: pointer;
+		font-family: inherit;
+		font-size: 0.875rem;
+		font-weight: 700;
+		letter-spacing: 0.01em;
+		margin-top: 2rem;
+		padding: 0;
+		transition: color 180ms ease;
+	}
+
+	.m-ai-copy__continue:hover,
+	.m-ai-copy__continue:focus-visible {
+		color: var(--color-final-service);
+		text-decoration: underline;
+		text-underline-offset: 4px;
+	}
+
+	.m-ai-growth .split-pagination {
+		gap: 9px;
+		right: 18px;
+	}
+
+	.m-ai-growth .split-pagination .swiper-pagination-bullet {
+		background: var(--color-white);
+		height: 6px;
+		margin: 0;
+		opacity: 0.26;
+		transition: opacity 200ms ease, transform 200ms ease;
+		width: 6px;
+	}
+
+	.m-ai-growth .split-pagination .swiper-pagination-bullet:hover,
+	.m-ai-growth .split-pagination .swiper-pagination-bullet:focus-visible {
+		opacity: 0.72;
+	}
+
+	.m-ai-growth .split-pagination .swiper-pagination-bullet-active {
+		opacity: 0.96;
+		transform: scale(1.25);
 	}
 
 	.m-nodes-prompt {
@@ -2457,4 +2725,75 @@ html.v2-closing-desktop .m-methodology {
 .bottom-sticky-nav :focus-visible {
 	outline: 2px solid var(--color-white);
 	outline-offset: 2px;
+}
+
+/* --- AI Growth optional side-journey (base / structural rules) ----------- */
+
+[data-m-side-journey][hidden] {
+	display: none;
+}
+
+.m-ai-growth:focus {
+	outline: none;
+}
+
+.m-ai-growth__visual {
+	position: relative;
+}
+
+.m-ai-growth__sankey,
+.m-ai-growth__bars {
+	inset: 0;
+	position: absolute;
+}
+
+.m-ai-growth__sankey .sankey-node.is-faded {
+	opacity: 0.08;
+}
+
+.m-ai-growth__sankey .sankey-link.is-faded {
+	opacity: 0.03;
+}
+
+.m-ai-growth__sankey .sankey-chain-link {
+	opacity: 0.95;
+}
+
+.m-ai-bars__title {
+	fill: var(--color-white);
+	font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+	font-size: clamp(14px, 1.15vw, 18px);
+	font-weight: 700;
+}
+
+.m-ai-bars__rect--primary {
+	fill: var(--color-device);
+}
+
+.m-ai-bars__refline {
+	stroke: var(--color-white);
+	stroke-dasharray: 4 5;
+	stroke-width: 1.25;
+}
+
+.m-ai-bars__value {
+	font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+	font-weight: 600;
+}
+
+.m-ai-bars__label {
+	font-family: "Helvetica Neue", Helvetica, Arial, sans-serif;
+	font-size: 12px;
+	font-weight: 400;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.m-nodes-cta,
+	.m-nodes-cta__arrow,
+	.m-ai-copy__continue,
+	.m-ai-growth .split-pagination .swiper-pagination-bullet {
+		transition: none;
+	}
 }
