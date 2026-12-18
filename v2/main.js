@@ -6381,6 +6381,7 @@
 			.data(datums)
 			.join("path")
 			.attr("class", "sankey-chain-link")
+			.attr("fill", "none")
 			.style("stroke", (d) =>
 				stageColorVars[d.source.stage] && stageColorVars[d.target.stage]
 					? `url(#${gradientId(d.source.stage, d.target.stage)})`

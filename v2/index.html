@@ -88,7 +88,9 @@
 				<div class="swiper outer-swiper m-section" data-chapter="intro" data-m-anchor="introduction">
 					<div class="swiper-wrapper">
 						<div class="swiper-slide m-slide m-slide--hero"><!-- m-page 01 -->
-							<img class="m-hero__globe" src="earth-softfade.webp" width="1750" height="1750" alt="" aria-hidden="true" />
+							<div class="m-hero__globe-wrap" aria-hidden="true">
+								<img class="m-hero__globe" src="earth-softfade.webp" width="1750" height="1750" alt="" />
+							</div>
 							<img class="m-hero__logo" src="capricorn-logo.svg" width="263" height="47" alt="Capricorn Investment Group" />
 							<h1 class="m-hero__headline" data-copy="hero.headline"></h1>
 							<button type="button" class="m-hero__scroll" data-m-hero-scroll>
@@ -179,7 +181,7 @@
 				</div>
 
 				<!-- Chapter 1 explore: pages 14-21 -->
-				<div id="explore-emissions" class="swiper outer-swiper m-section m-section--explore-overlay" data-chapter="explore-emissions" data-m-anchor="explore-emissions">
+				<div id="explore-emissions" class="swiper outer-swiper m-section m-section--explore-overlay" data-active-slide="0" data-chapter="explore-emissions" data-m-anchor="explore-emissions">
 					<!-- Built by mobile.js: the lens navigator, the chart (renderExploreChart
 						 in main.js) and the node list. Held stationary behind the preview
 						 slide so only the prompt/CTA swipes away while this live stage
@@ -187,8 +189,7 @@
 						 is locked (MobileSections setLocked). -->
 					<div class="m-explore-stage" data-m-explore-stage tabindex="-1" inert>
 						<div class="m-explore" data-m-explore="nodes">
-							<!-- Desktop left column: click prompt or selected node detail panel,
-								 plus bottom-left AI Growth side-journey CTA.
+							<!-- Desktop left column: click prompt or selected node detail panel.
 								 Hidden on phones and portrait tablets. -->
 							<div class="m-nodes-sidebar" data-m-nodes-sidebar>
 								<div class="m-nodes-sidebar__main" aria-live="polite">
@@ -204,14 +205,6 @@
 										</div>
 									</div>
 								</div>
-								<button type="button" class="m-nodes-cta" data-m-side-journey-cta>
-									<span class="m-nodes-cta__title" data-copy="aiGrowth.cta.title"></span>
-									<span class="m-nodes-cta__body" data-copy="aiGrowth.cta.body"></span>
-									<span class="m-nodes-cta__action">
-										<span data-copy="aiGrowth.cta.action"></span>
-										<span class="m-nodes-cta__arrow" aria-hidden="true">&rarr;</span>
-									</span>
-								</button>
 							</div>
 							<div class="m-lensnav" data-m-lensnav></div>
 							<div class="m-explore__chart">
@@ -260,6 +253,18 @@
 							</div>
 						</div>
 						<div class="swiper-slide m-slide m-slide--explore" aria-hidden="true"><!-- m-pages 15-21 --></div>
+						<div class="swiper-slide m-slide m-slide--explore-cta" data-m-explore-cta-slide inert>
+							<div class="m-explore-cta-layout">
+								<button type="button" class="m-nodes-cta" data-m-side-journey-cta>
+									<span class="m-nodes-cta__title" data-copy="aiGrowth.cta.title"></span>
+									<span class="m-nodes-cta__body" data-copy="aiGrowth.cta.body"></span>
+									<span class="m-nodes-cta__action">
+										<span data-copy="aiGrowth.cta.action"></span>
+										<span class="m-nodes-cta__arrow" aria-hidden="true">&rarr;</span>
+									</span>
+								</button>
+							</div>
+						</div>
 					</div>
 				</div>
 
@@ -511,7 +516,7 @@
 				</div>
 
 				<!-- Chapter 3 explore: pages 37-41 -->
-				<div id="explore-impacts" class="swiper outer-swiper m-section m-section--explore-overlay" data-chapter="explore-impacts" data-m-anchor="explore-impacts" data-m-impacts-tooltip-zone>
+				<div id="explore-impacts" class="swiper outer-swiper m-section m-section--explore-overlay" data-active-slide="0" data-chapter="explore-impacts" data-m-anchor="explore-impacts" data-m-impacts-tooltip-zone>
 					<!-- Live company explorer held stationary behind the preview slide so
 						 only the prompt/CTA swipes away while this stage sharpens into full
 						 colour. -->
@@ -824,7 +829,7 @@
 		<div class="viewport-frame"></div>
 		<div class="tech_impacts_tooltip">
 			<button type="button" aria-expanded="false" aria-controls="tech-impacts-tooltip-content" aria-label="More information">
-				<svg xmlns="http://www.w3.org/2000/svg" viewBox="-4 0 24 24"><path d="M13.45 13.447c1.415-1.41 2.291-3.361 2.291-5.517v-.067.003-.006c0-2.174-.875-4.143-2.291-5.575l.001.001C12.041.873 10.092-.001 7.939-.001h-.071.004-.006c-2.174 0-4.143.875-5.575 2.291l.001-.001C.877 3.699.001 5.65.001 7.806v.067-.003.006c0 2.174.875 4.143 2.291 5.575l-.001-.001c1.038 1.029 1.68 2.456 1.68 4.033v.023c0 .583.472 1.055 1.055 1.055h5.66a.972.972 0 0 0 .722-.32l.001-.001c.197-.188.32-.453.32-.747v-.005c.027-1.582.678-3.007 1.717-4.044zm-1.539-1.502c-1.183 1.176-1.987 2.731-2.213 4.468l-.004.039h-.537l1.36-6.546c.016-.07.025-.151.025-.233 0-.597-.484-1.08-1.08-1.08-.514 0-.944.359-1.053.84l-.001.007-.607 2.934-.681-2.968c-.117-.474-.538-.82-1.04-.82-.591 0-1.07.479-1.07 1.07 0 .089.011.175.031.257l-.002-.007 1.502 6.509h-.5c-.248-1.772-1.048-3.323-2.218-4.508l.001.001C2.808 10.879 2.18 9.464 2.18 7.902 2.18 4.753 4.733 2.2 7.882 2.2s5.702 2.553 5.702 5.702c0 1.58-.643 3.01-1.68 4.042zm.074 8.299v-.018c0-.583-.472-1.055-1.055-1.055h-.019.001-6.08c-.593 0-1.073.48-1.073 1.073s.48 1.073 1.073 1.073h6.08c.592-.002 1.071-.482 1.073-1.073m-1.968 1.61h-4.47c-.593 0-1.073.48-1.073 1.073S4.954 24 5.547 24h4.47c.58-.016 1.044-.491 1.044-1.073s-.464-1.057-1.043-1.073h-.002z"/></svg>
+				<svg xmlns="http://www.w3.org/2000/svg" viewBox="70 52.5 110 157.5" aria-hidden="true"><path d="M108.85 178.02c-8.65 0-15.12-7.22-15.16-15.4l-.04-10.02c-17.58-12.34-26.31-33.38-22.55-54.74 2.71-15.42 12.34-28.73 25.72-36.91 28.77-17.61 67.07-4.48 79.2 27.24 8.94 23.36.98 49.71-19.64 64.3l-.17 10.48c-.13 8.03-6.66 15.04-14.96 15.04l-32.4.02Zm.61-15.6h31.07v-13.68c0-3.54 1.82-5.9 4.59-7.58 19.85-12.03 24.8-38.28 11.25-56.62-13.52-18.31-39.96-21.32-57.19-6.08-9.01 7.97-13.88 19.11-13.2 31.32.74 13.36 7.97 25.05 19.47 31.83 2.28 1.34 3.86 3.7 3.88 6.47l.14 14.34Zm31.89 46.89-32.22.09c-4.41.01-7.51-3.63-7.62-7.65s3.1-7.98 7.7-7.98h31.55c4.21 0 7.27 3.45 7.6 7.29.31 3.67-2.59 8.24-7 8.25Z"/></svg>
 			</button>
 			<div class="tech_impacts_tooltip__content" id="tech-impacts-tooltip-content" data-copy="tooltip.techImpacts"></div>
 		</div>

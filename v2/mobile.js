@@ -72,13 +72,25 @@
 		if (exploreStage) {
 			const isPreview = swiper.activeIndex === 0;
 			const previewSlide = swiper.slides[0];
+			const ctaSlide = section.querySelector("[data-m-explore-cta-slide]");
+			const isCta = Boolean(ctaSlide && swiper.slides[swiper.activeIndex] === ctaSlide);
 			const focusWasInPreview = !isPreview && previewSlide?.contains(document.activeElement);
 			const focusWasInStage = isPreview && exploreStage.contains(document.activeElement);
+			const focusWasInCta = !isCta && ctaSlide?.contains(document.activeElement);
 			exploreStage.inert = isPreview;
 			if (previewSlide) {
 				previewSlide.inert = !isPreview;
 			}
-			if (focusWasInPreview) {
+			if (ctaSlide) {
+				ctaSlide.inert = !isCta;
+			}
+			if (focusWasInCta) {
+				if (isPreview) {
+					previewSlide?.querySelector("[data-m-explore-next]")?.focus({ preventScroll: true });
+				} else {
+					exploreStage.focus({ preventScroll: true });
+				}
+			} else if (focusWasInPreview) {
 				exploreStage.focus({ preventScroll: true });
 			} else if (focusWasInStage) {
 				previewSlide?.querySelector("[data-m-explore-next]")?.focus({ preventScroll: true });
@@ -568,6 +580,38 @@
 			});
 		}
 
+		// Clicking empty space anywhere on the Explore Emissions stage -- including
+		// the sidebar above/below the selected node's text panel and the margins
+		// around the Sankey -- clears the active node selection.
+		const KEEP_SELECTION_SELECTOR = [
+			".sankey-node",
+			"[data-m-nodes-panel]",
+			"[data-m-lensnav]",
+			"[data-m-info]",
+			".m-explore__bar",
+			"[data-m-drawer]"
+		].join(", ");
+
+		let pointerDownInPanel = false;
+		root.addEventListener("pointerdown", (event) => {
+			pointerDownInPanel = Boolean(event.target instanceof Element && event.target.closest("[data-m-nodes-panel]"));
+		});
+
+		root.addEventListener("click", (event) => {
+			const startedInPanel = pointerDownInPanel;
+			pointerDownInPanel = false;
+			if (!chart.selectedId() || drawers.open() || startedInPanel) {
+				return;
+			}
+			if (window.getSelection()?.toString()) {
+				return;
+			}
+			if (event.target instanceof Element && event.target.closest(KEEP_SELECTION_SELECTOR)) {
+				return;
+			}
+			chart.select(null);
+		});
+
 		onResize(pan.viewport, () => {
 			if (wideMedia.matches && drawers.open()) {
 				drawers.set(null);
@@ -583,6 +627,62 @@
 		return {
 			closeDrawer: () => drawers.set(null)
 		};
+	}
+
+	// Desktop-only 3rd slide inside #explore-emissions: reveals the AI Growth
+	// CTA by sliding it up over the stationary explorer while measuring its
+	// rendered height so .m-nodes-sidebar__main shifts up to match. Detached on
+	// phones and portrait tablets so they keep a clean 2-slide flow.
+	function setupExploreCtaSlide(mobileSections, onModeChange) {
+		const section = document.getElementById("explore-emissions");
+		const wrapper = section?.querySelector(":scope > .swiper-wrapper");
+		const ctaSlide = section?.querySelector("[data-m-explore-cta-slide]");
+		const ctaButton = ctaSlide?.querySelector("[data-m-side-journey-cta]");
+		const entry = mobileSections.sections.find(({ el }) => el === section);
+		const exploreSwiper = entry?.swiper;
+		if (!section || !wrapper || !ctaSlide || !ctaButton || !exploreSwiper) {
+			return null;
+		}
+
+		const wideMedia = matchMedia("(min-width: 901px) and (min-aspect-ratio: 1/1)");
+		let observer = null;
+
+		function updateHeight() {
+			const h = Math.ceil(ctaButton.getBoundingClientRect().height);
+			if (h > 0) {
+				section.style.setProperty("--m-nodes-cta-h", `${h}px`);
+			}
+		}
+
+		function syncMode() {
+			if (wideMedia.matches) {
+				if (ctaSlide.parentNode !== wrapper) {
+					wrapper.appendChild(ctaSlide);
+					exploreSwiper.update();
+				}
+				if (!observer) {
+					observer = new ResizeObserver(updateHeight);
+					observer.observe(ctaButton);
+				}
+				updateHeight();
+			} else {
+				observer?.disconnect();
+				observer = null;
+				section.style.removeProperty("--m-nodes-cta-h");
+				if (ctaSlide.parentNode === wrapper) {
+					ctaSlide.remove();
+					if (exploreSwiper.activeIndex > 1) {
+						exploreSwiper.slideTo(1, 0);
+					}
+					exploreSwiper.update();
+				}
+			}
+			syncSlideState(exploreSwiper);
+			onModeChange?.();
+		}
+
+		wideMedia.addEventListener("change", syncMode);
+		syncMode();
 	}
 
 	// --- Optional AI Growth side-journey (Explore Emissions CTA -> Chapter 2)
@@ -2382,6 +2482,7 @@
 
 		const chapterBar = setupChapterBar(mobileSections);
 		aiGrowth = setupAiGrowth(ctx.aiGrowth, mobileSections, chapterBar);
+		setupExploreCtaSlide(mobileSections, () => chapterBar?.update());
 		const desktopClosing = setupDesktopClosingTransition(mobileSections, () => chapterBar?.update());
 		setupTechImpactsTooltip();
 		document.querySelector("[data-m-hero-scroll]")?.addEventListener("click", () => {
