@@ -685,59 +685,61 @@
 		syncMode();
 	}
 
-	// --- Optional AI Growth side-journey (Explore Emissions CTA -> Chapter 2)
+	// --- Optional AI Growth side-journey (Explore Emissions CTA -> return to Explore Emissions)
 	//
 	// Revealed only when the user clicks the bottom-left CTA on Explore Emissions.
 	// Slide 1 shows the live 7-stage Sankey with 4_Computing infrastructure
-	// isolated; Slides 2-9 animate a continuous GSAP-driven comparison bar chart
-	// (with clipped photo textures, dynamic 0.99 Gt dashed reference line,
-	// vertical 2025 <-> 2040 year ticker, and the Page 10 collapse/rewind back
-	// to the 2025 baseline before handing off to Chapter 2 intro).
+	// prominently highlighted; Slides 2-9 animate a continuous GSAP-driven
+	// comparison bar chart (morphing the highlighted node into Bar 1 at 0.27 Gt,
+	// growing to 0.99 Gt in 2040 with the dashed reference line, revealing the
+	// four power-source comparison bars and orbital uncertainty brackets, and
+	// collapsing back to 0.27 Gt in 2025 before returning to Explore Emissions).
 
 	const AI_GROWTH_DATA = {
 		baseline2025: 0.27,
-		gridMix2040: 0.29,
 		highDemandGrid: 0.99,
 		comparisonBars: [
 			{
 				key: "naturalGas",
-				value: 1.72,
-				display: "1.72 Gt",
+				value: 1.7,
+				display: "1.7 Gt",
 				labelKey: "aiGrowth.bar.naturalGas",
 				img: "ai-natural-gas.webp",
-				growStart: 0.48,
-				growEnd: 0.58,
-				dimAt: 0.61
+				growStart: 0.35,
+				growEnd: 0.45,
+				dimAt: 0.48
 			},
 			{
 				key: "solarBattery",
-				value: 0.13,
-				display: "0.13 Gt",
+				value: 0.3,
+				display: "0.3 Gt",
 				labelKey: "aiGrowth.bar.solarBattery",
 				img: "ai-solar-battery.webp",
-				growStart: 0.6,
-				growEnd: 0.68,
-				dimAt: 0.7
+				growStart: 0.47,
+				growEnd: 0.56,
+				dimAt: 0.59
 			},
 			{
 				key: "geothermal",
-				value: 0.43,
-				display: "0.43 Gt",
+				value: 0.1,
+				display: "0.1 Gt",
 				labelKey: "aiGrowth.bar.geothermal",
 				img: "ai-geothermal.webp",
-				growStart: 0.7,
-				growEnd: 0.76,
-				dimAt: 0.78
+				growStart: 0.58,
+				growEnd: 0.66,
+				dimAt: 0.69
 			},
 			{
 				key: "solarOrbit",
 				value: 0.3,
-				display: "~0.30 Gt",
+				display: "0.3 Gt",
+				uncertainDisplay: "~0.3 Gt",
 				labelKey: "aiGrowth.bar.solarOrbit",
 				img: "ai-solar-orbit.webp",
-				growStart: 0.78,
-				growEnd: 0.85,
-				dimAt: 1.1
+				growStart: 0.68,
+				growEnd: 0.77,
+				dimAt: 1.1,
+				uncertainty: { lowGt: 0.1, highGt: 0.55 }
 			}
 		]
 	};
@@ -776,7 +778,6 @@
 		// Build the persistent 2025..2040 vertical year ticker.
 		const TICKER_START = 2025;
 		const TICKER_END = 2040;
-		const TICKER_STEP = 36; // px per year row
 		const tickerRows = [];
 		if (tickerTrack) {
 			tickerTrack.innerHTML = "";
@@ -829,7 +830,7 @@
 
 			const maxGt = Math.max(
 				AI_GROWTH_DATA.highDemandGrid,
-				...AI_GROWTH_DATA.comparisonBars.map((bar) => bar.value)
+				...AI_GROWTH_DATA.comparisonBars.map((bar) => Math.max(bar.value, bar.uncertainty?.highGt || 0))
 			);
 			// Chart geometry: left title block + 5 cleanly spaced columns.
 			const titleAreaW = Math.min(200, Math.max(135, Math.round(w * 0.24)));
@@ -846,6 +847,23 @@
 			const gtToPx = (gt) => (gt / maxGt) * maxBarH;
 
 			const defs = svgEl("defs");
+			// Soft warm glow filter used on the Computing infrastructure highlight & morphing bar.
+			const glowFilter = svgEl("filter", {
+				id: "ai-node-glow",
+				x: "-60%",
+				y: "-180%",
+				width: "220%",
+				height: "460%"
+			});
+			glowFilter.append(
+				svgEl("feGaussianBlur", { stdDeviation: "4", result: "blur" }),
+				(() => {
+					const merge = svgEl("feMerge");
+					merge.append(svgEl("feMergeNode", { in: "blur" }), svgEl("feMergeNode", { in: "SourceGraphic" }));
+					return merge;
+				})()
+			);
+			defs.append(glowFilter);
 			barsSvg.append(defs);
 
 			// Left label ("Powering / Computing / infrastructure"), anchored beside Bar 1.
@@ -859,11 +877,11 @@
 			appendMultilineText(titleEl, siteCopy("aiGrowth.chartTitle"), titleX, 1.18);
 			barsSvg.append(titleEl);
 
-			// Horizontal dashed benchmark line tracking Bar 1's top edge.
+			// Horizontal dashed benchmark line tracking Bar 1's top edge (appears at 0.99 Gt on Slide 3).
 			const refLine = svgEl("line", {
 				class: "m-ai-bars__refline",
 				x1: String(startX - 18),
-				x2: String(startX + totalColsW + 24),
+				x2: String(startX + barW),
 				y1: String(baselineY),
 				y2: String(baselineY)
 			});
@@ -901,6 +919,54 @@
 				});
 				imgWrap.append(img);
 
+				// Optional uncertainty indicator (horizontal caps above & below top edge + dashed stem + range band).
+				let uncertaintyEls = null;
+				if (bar.uncertainty) {
+					const cx = colX + barW / 2;
+					const capHalfW = Math.round(barW * 0.44);
+					const barTopY = baselineY - fullH;
+					const highY = baselineY - Math.max(fullH + 14, gtToPx(bar.uncertainty.highGt));
+					const lowY = Math.min(baselineY - 6, baselineY - Math.max(6, gtToPx(bar.uncertainty.lowGt)));
+
+					const ug = svgEl("g", { class: "m-ai-bars__uncertainty" });
+					const band = svgEl("rect", {
+						class: "m-ai-bars__uncertainty-band",
+						x: String(colX),
+						y: String(barTopY),
+						width: String(barW),
+						height: "0"
+					});
+					const stem = svgEl("line", {
+						class: "m-ai-bars__uncertainty-stem",
+						x1: String(cx),
+						x2: String(cx),
+						y1: String(barTopY),
+						y2: String(barTopY)
+					});
+					const upperCap = svgEl("line", {
+						class: "m-ai-bars__uncertainty-cap",
+						x1: String(cx - capHalfW),
+						x2: String(cx + capHalfW),
+						y1: String(barTopY),
+						y2: String(barTopY)
+					});
+					const lowerCap = svgEl("line", {
+						class: "m-ai-bars__uncertainty-cap",
+						x1: String(cx - capHalfW),
+						x2: String(cx + capHalfW),
+						y1: String(barTopY),
+						y2: String(barTopY)
+					});
+					const upArrow = svgEl("path", { class: "m-ai-bars__uncertainty-arrow" });
+					const downArrow = svgEl("path", { class: "m-ai-bars__uncertainty-arrow" });
+
+					ug.append(band, stem, upperCap, lowerCap, upArrow, downArrow);
+					g.append(imgWrap, ug);
+					uncertaintyEls = { ug, band, stem, upperCap, lowerCap, upArrow, downArrow, cx, barTopY, highY, lowY };
+				} else {
+					g.append(imgWrap);
+				}
+
 				const valText = svgEl("text", {
 					class: "m-ai-bars__value",
 					x: String(colX + barW / 2),
@@ -917,7 +983,7 @@
 				});
 				appendMultilineText(labelText, siteCopy(bar.labelKey), colX + barW / 2, 1.2);
 
-				g.append(imgWrap, valText, labelText);
+				g.append(valText, labelText);
 				compGroup.append(g);
 
 				return {
@@ -927,18 +993,73 @@
 					g,
 					clipRect,
 					valText,
-					labelText
+					labelText,
+					uncertaintyEls
 				};
 			});
+
+			const focusBox = sankeyChart?.nodeBox?.(aiGrowthCtx?.focusNodeId) || null;
+			const startBox = focusBox
+				? {
+					x: (focusBox.x / Math.max(focusBox.viewW, 1)) * w,
+					y: (focusBox.y / Math.max(focusBox.viewH, 1)) * h,
+					width: (focusBox.width / Math.max(focusBox.viewW, 1)) * w,
+					height: Math.max(4, (focusBox.height / Math.max(focusBox.viewH, 1)) * h)
+				}
+				: null;
+
+			// Slide 1 callout beacon layered directly over 4_Computing infrastructure on the Sankey.
+			let beaconGroup = null;
+			if (startBox) {
+				const selectedNodeEl = sankeySvg.querySelector(".sankey-node.is-selected");
+				const nodeBBox = selectedNodeEl?.getBBox?.() || null;
+				const scaleX = focusBox ? w / Math.max(focusBox.viewW, 1) : 1;
+				const scaleY = focusBox ? h / Math.max(focusBox.viewH, 1) : 1;
+				const padX = 10;
+				const padY = 10;
+				const rawW = nodeBBox && nodeBBox.width > 0 ? nodeBBox.width * scaleX + padX * 2 : 168;
+				const rawH = nodeBBox && nodeBBox.height > 0 ? Math.max(34, nodeBBox.height * scaleY + padY * 2) : 36;
+				const centerY = startBox.y + startBox.height / 2;
+				const frameX = Math.max(6, startBox.x - padX);
+				const frameW = Math.min(rawW, Math.max(120, w - frameX - 8));
+				const frameH = rawH;
+				const frameY = centerY - frameH / 2;
+
+				beaconGroup = svgEl("g", { class: "m-ai-bars__beacon" });
+				const pulseRing = svgEl("rect", {
+					class: "m-ai-bars__beacon-pulse",
+					x: String(frameX - 4),
+					y: String(frameY - 4),
+					width: String(frameW + 8),
+					height: String(frameH + 8),
+					rx: "6"
+				});
+				const frameRect = svgEl("rect", {
+					class: "m-ai-bars__beacon-frame",
+					x: String(frameX),
+					y: String(frameY),
+					width: String(frameW),
+					height: String(frameH),
+					rx: "4"
+				});
+				const tagText = svgEl("text", {
+					class: "m-ai-bars__beacon-tag",
+					x: String(frameX + 2),
+					y: String(frameY + frameH + 15)
+				});
+				tagText.textContent = `${AI_GROWTH_DATA.baseline2025.toFixed(2)} Gt · 2025`;
+				beaconGroup.append(pulseRing, frameRect, tagText);
+				barsSvg.append(beaconGroup);
+			}
 
 			// Bar 1 (Computing infrastructure baseline / grid mix) on top.
 			const bar1Group = svgEl("g", { class: "m-ai-bars__primary" });
 			const bar1Rect = svgEl("rect", {
 				class: "m-ai-bars__rect m-ai-bars__rect--primary",
-				x: String(startX),
-				y: String(baselineY),
-				width: String(barW),
-				height: "0"
+				x: String(startBox ? startBox.x : startX),
+				y: String(startBox ? startBox.y : baselineY),
+				width: String(startBox ? startBox.width : barW),
+				height: String(startBox ? startBox.height : 0)
 			});
 			const bar1Value = svgEl("text", {
 				class: "m-ai-bars__value",
@@ -955,16 +1076,6 @@
 			bar1Group.append(bar1Rect, bar1Value, bar1Label);
 			barsSvg.append(bar1Group);
 
-			const focusBox = sankeyChart?.nodeBox?.(aiGrowthCtx?.focusNodeId) || null;
-			const startBox = focusBox
-				? {
-					x: (focusBox.x / Math.max(focusBox.viewW, 1)) * w,
-					y: (focusBox.y / Math.max(focusBox.viewH, 1)) * h,
-					width: (focusBox.width / Math.max(focusBox.viewW, 1)) * w,
-					height: (focusBox.height / Math.max(focusBox.viewH, 1)) * h
-				}
-				: null;
-
 			return {
 				w,
 				h,
@@ -976,6 +1087,7 @@
 				titleEl,
 				refLine,
 				compEls,
+				beaconGroup,
 				bar1Rect,
 				bar1Value,
 				bar1Label,
@@ -987,10 +1099,10 @@
 			if (!tickerEl || !tickerTrack || !tickerRows.length) {
 				return;
 			}
-			// Visible on Slides 2-4 (0.14..0.33) and Slide 11 rewind (0.89..1.00).
+			// Visible on Slides 2-3 (0.16..0.32) and Slide 9 rewind (0.89..1.00).
 			let opacity = 0;
 			if (p < 0.44) {
-				opacity = win(p, 0.06, 0.13) * (1 - win(p, 0.34, 0.41));
+				opacity = win(p, 0.09, 0.15) * (1 - win(p, 0.33, 0.39));
 			} else {
 				opacity = win(p, 0.89, 0.93);
 			}
@@ -998,25 +1110,26 @@
 			tickerEl.style.visibility = opacity <= 0.005 ? "hidden" : "visible";
 
 			let yearFloat = TICKER_START;
-			if (p <= 0.14) {
+			if (p <= 0.16) {
 				yearFloat = TICKER_START;
-			} else if (p <= 0.28) {
-				yearFloat = lerp(TICKER_START, TICKER_END, win(p, 0.14, 0.28));
+			} else if (p <= 0.32) {
+				yearFloat = lerp(TICKER_START, TICKER_END, win(p, 0.17, 0.31));
 			} else if (p <= 0.89) {
 				yearFloat = TICKER_END;
 			} else {
 				yearFloat = lerp(TICKER_END, TICKER_START, win(p, 0.9, 0.99));
 			}
 
-			// Center active year inside the 228px viewport's highlight box.
-			const viewportH = tickerEl.querySelector(".m-ai-ticker__viewport")?.clientHeight || 228;
-			const centerOffset = viewportH / 2 - TICKER_STEP / 2;
-			const offsetY = centerOffset - (yearFloat - TICKER_START) * TICKER_STEP;
+			// Center active year inside the ticker viewport's highlight box using the rendered row height.
+			const rowStep = tickerRows[0]?.row.offsetHeight || 54;
+			const viewportH = tickerEl.querySelector(".m-ai-ticker__viewport")?.clientHeight || 252;
+			const centerOffset = viewportH / 2 - rowStep / 2;
+			const offsetY = centerOffset - (yearFloat - TICKER_START) * rowStep;
 			tickerTrack.style.transform = `translate3d(0, ${offsetY.toFixed(2)}px, 0)`;
 
 			tickerRows.forEach(({ year, row }) => {
 				const dist = Math.abs(year - yearFloat);
-				const alpha = Math.max(0.14, 1 - dist * 0.2);
+				const alpha = Math.max(0.14, 1 - dist * 0.24);
 				row.style.opacity = alpha.toFixed(3);
 				row.classList.toggle("is-active", dist < 0.45);
 			});
@@ -1025,13 +1138,14 @@
 		function draw(p) {
 			drawTicker(p);
 
-			const sankeyOut = win(p, 0.0, 0.08);
+			// Beat A (0.00 -> 0.05): Sankey fades away while the highlighted Computing infrastructure
+			// node stays at full opacity inside barsSvg, visibly detaching before gliding into Bar 1.
+			const sankeyOut = win(p, 0.0, 0.055);
 			sankeySvg.style.opacity = (1 - sankeyOut).toFixed(3);
 			sankeySvg.style.visibility = sankeyOut >= 0.995 ? "hidden" : "visible";
 
-			const barsIn = win(p, 0.03, 0.13);
-			barsSvg.style.opacity = barsIn.toFixed(3);
-			barsSvg.style.visibility = barsIn <= 0.005 ? "hidden" : "visible";
+			barsSvg.style.opacity = "1";
+			barsSvg.style.visibility = "visible";
 
 			if (!barsView) {
 				return;
@@ -1046,39 +1160,53 @@
 				titleEl,
 				refLine,
 				compEls,
+				beaconGroup,
 				bar1Rect,
 				bar1Value,
 				bar1Label,
 				startBox
 			} = barsView;
 
-			// Bar 1 Gt across the full story: 0.27 -> 0.29 -> 0.99 -> 0.27.
+			// Slide 1 callout beacon fades as the Sankey recedes and the node detaches.
+			if (beaconGroup) {
+				const beaconAlpha = 1 - win(p, 0.01, 0.06);
+				beaconGroup.style.opacity = beaconAlpha.toFixed(3);
+				beaconGroup.style.visibility = beaconAlpha <= 0.005 ? "hidden" : "visible";
+			}
+
+			// Bar 1 Gt across the full story: 0.27 -> 0.99 -> 0.27.
 			let gt1 = AI_GROWTH_DATA.baseline2025;
-			if (p <= 0.33) {
-				gt1 = lerp(AI_GROWTH_DATA.baseline2025, AI_GROWTH_DATA.gridMix2040, win(p, 0.15, 0.27));
-			} else if (p <= 0.89) {
-				gt1 = lerp(AI_GROWTH_DATA.gridMix2040, AI_GROWTH_DATA.highDemandGrid, win(p, 0.34, 0.46));
+			if (p <= 0.88) {
+				gt1 = lerp(AI_GROWTH_DATA.baseline2025, AI_GROWTH_DATA.highDemandGrid, win(p, 0.17, 0.31));
 			} else {
 				gt1 = lerp(AI_GROWTH_DATA.highDemandGrid, AI_GROWTH_DATA.baseline2025, win(p, 0.9, 0.99));
 			}
 
 			const targetH1 = Math.max(6, gtToPx(gt1));
 			const targetY1 = baselineY - targetH1;
-			const morphT = win(p, 0.02, 0.13);
+			// Beat B (0.04 -> 0.14): Detached node glides leftward and expands into Bar 1 (0.27 Gt).
+			const morphT = win(p, 0.04, 0.14);
 
-			// Morph from 4_Computing infrastructure's Sankey rect into Bar 1 on Slide 1 -> 2.
-			const b1X = startBox && p < 0.14 ? lerp(startBox.x, startX, morphT) : startX;
-			const b1Y = startBox && p < 0.14 ? lerp(startBox.y, targetY1, morphT) : targetY1;
-			const b1W = startBox && p < 0.14 ? lerp(startBox.width, barW, morphT) : barW;
-			const b1H = startBox && p < 0.14 ? lerp(startBox.height, targetH1, morphT) : targetH1;
+			const b1X = startBox && p < 0.16 ? lerp(startBox.x, startX, morphT) : startX;
+			const b1Y = startBox && p < 0.16 ? lerp(startBox.y, targetY1, morphT) : targetY1;
+			const b1W = startBox && p < 0.16 ? lerp(startBox.width, barW, morphT) : barW;
+			const b1H = startBox && p < 0.16 ? lerp(startBox.height, targetH1, morphT) : targetH1;
 
 			bar1Rect.setAttribute("x", b1X.toFixed(2));
 			bar1Rect.setAttribute("y", b1Y.toFixed(2));
 			bar1Rect.setAttribute("width", b1W.toFixed(2));
 			bar1Rect.setAttribute("height", b1H.toFixed(2));
 
-			const chromeIn = win(p, 0.07, 0.14);
-			const bar1Dimmed = p >= 0.5 && p <= 0.95;
+			// Highlight stroke & soft glow stay crisp on Slide 1 and during the glide, then ease cleanly away.
+			const glowAmt = 1 - win(p, 0.09, 0.15);
+			bar1Rect.setAttribute("stroke", "#fff8ee");
+			bar1Rect.setAttribute("stroke-opacity", (glowAmt * 0.95).toFixed(3));
+			bar1Rect.setAttribute("stroke-width", (glowAmt * 1.6).toFixed(2));
+			bar1Rect.setAttribute("filter", glowAmt > 0.05 ? "url(#ai-node-glow)" : "none");
+
+			// Beat C (0.10 -> 0.16): Chart title, value, and baseline label fade in as Bar 1 lands.
+			const chromeIn = win(p, 0.1, 0.16);
+			const bar1Dimmed = p >= 0.37 && p <= 0.95;
 			const bar1TextColor = bar1Dimmed ? "var(--color-device)" : "var(--color-white)";
 
 			titleEl.style.opacity = chromeIn.toFixed(3);
@@ -1089,27 +1217,32 @@
 
 			bar1Label.style.opacity = chromeIn.toFixed(3);
 			bar1Label.style.fill = bar1TextColor;
-			bar1Label.textContent = p >= 0.21 && p <= 0.95
+			bar1Label.textContent = p >= 0.23 && p <= 0.95
 				? siteCopy("aiGrowth.bar.gridMix")
 				: siteCopy("aiGrowth.bar.baseline");
 
-			// Dashed reference line spans across comparison columns during Slides 2-10,
-			// then shortens neatly back around Bar 1 on Slide 11 (PDF Page 11).
+			// Dashed reference line stays hidden on Slide 2 (0.27 Gt), appears & sweeps right
+			// as Bar 1 grows to 0.99 Gt on Slide 3, then retracts & fades on Slide 9.
 			const fullRefEnd = startX + totalColsW + 24;
-			const shortRefEnd = startX + barW + 24;
-			const refShorten = win(p, 0.91, 0.99);
-			const refX2 = lerp(fullRefEnd, shortRefEnd, refShorten);
-			refLine.style.opacity = (chromeIn * 0.85).toFixed(3);
+			const shortRefEnd = startX + barW + 12;
+			const refIn = win(p, 0.22, 0.3);
+			const refSweep = win(p, 0.23, 0.32);
+			const refOut = 1 - win(p, 0.91, 0.97);
+			const refRetract = win(p, 0.9, 0.97);
+			const refSpanT = clamp01(refSweep * (1 - refRetract));
+			const refX2 = lerp(shortRefEnd, fullRefEnd, refSpanT);
+			refLine.style.opacity = (refIn * refOut * 0.85).toFixed(3);
 			refLine.setAttribute("y1", targetY1.toFixed(2));
 			refLine.setAttribute("y2", targetY1.toFixed(2));
 			refLine.setAttribute("x2", refX2.toFixed(2));
 
-			// Photo-clipped comparison bars + PDF Page 10 leftward collapse behind Bar 1.
+			// Photo-clipped comparison bars + Slide 9 leftward collapse behind Bar 1.
 			const collapseSlide = win(p, 0.89, 0.96);
 			const collapseFade = win(p, 0.91, 0.97);
 			const collapseLabelsOut = 1 - win(p, 0.89, 0.92);
+			const orbitUncertT = win(p, 0.78, 0.87) * (1 - win(p, 0.88, 0.91));
 
-			compEls.forEach(({ bar, colX, fullH, g, clipRect, valText, labelText }) => {
+			compEls.forEach(({ bar, colX, fullH, g, clipRect, valText, labelText, uncertaintyEls }) => {
 				const growT = win(p, bar.growStart, bar.growEnd);
 				if (growT <= 0.001 || collapseFade >= 0.999) {
 					g.style.opacity = "0";
@@ -1135,9 +1268,49 @@
 				const dimmed = p >= bar.dimAt;
 				const color = dimmed ? "var(--color-device)" : "var(--color-white)";
 
+				let valueY = baselineY - activeH - 10;
+				let displayStr = bar.display;
+
+				if (uncertaintyEls) {
+					const { ug, band, stem, upperCap, lowerCap, upArrow, downArrow, cx, barTopY, highY, lowY } = uncertaintyEls;
+					if (orbitUncertT <= 0.005) {
+						ug.style.opacity = "0";
+						ug.style.visibility = "hidden";
+					} else {
+						ug.style.visibility = "visible";
+						ug.style.opacity = orbitUncertT.toFixed(3);
+						const currHighY = lerp(barTopY, highY, orbitUncertT);
+						const currLowY = lerp(barTopY, lowY, orbitUncertT);
+
+						band.setAttribute("y", currHighY.toFixed(2));
+						band.setAttribute("height", Math.max(0, currLowY - currHighY).toFixed(2));
+
+						stem.setAttribute("y1", currHighY.toFixed(2));
+						stem.setAttribute("y2", currLowY.toFixed(2));
+
+						upperCap.setAttribute("y1", currHighY.toFixed(2));
+						upperCap.setAttribute("y2", currHighY.toFixed(2));
+
+						lowerCap.setAttribute("y1", currLowY.toFixed(2));
+						lowerCap.setAttribute("y2", currLowY.toFixed(2));
+
+						const aw = 4.5;
+						const ah = 4;
+						upArrow.setAttribute("d", `M ${(cx - aw).toFixed(2)} ${(currHighY + ah + 3).toFixed(2)} L ${cx.toFixed(2)} ${(currHighY + 3).toFixed(2)} L ${(cx + aw).toFixed(2)} ${(currHighY + ah + 3).toFixed(2)}`);
+						downArrow.setAttribute("d", `M ${(cx - aw).toFixed(2)} ${(currLowY - ah - 3).toFixed(2)} L ${cx.toFixed(2)} ${(currLowY - 3).toFixed(2)} L ${(cx + aw).toFixed(2)} ${(currLowY - ah - 3).toFixed(2)}`);
+
+						// Lift the value label smoothly above the upper horizontal cap so it never collides.
+						valueY = Math.min(valueY, currHighY - 10);
+						if (bar.uncertainDisplay && orbitUncertT > 0.35) {
+							displayStr = bar.uncertainDisplay;
+						}
+					}
+				}
+
+				valText.textContent = displayStr;
 				valText.style.opacity = labelOpacity.toFixed(3);
 				valText.style.fill = color;
-				valText.setAttribute("y", (baselineY - activeH - 10).toFixed(2));
+				valText.setAttribute("y", valueY.toFixed(2));
 
 				labelText.style.opacity = labelOpacity.toFixed(3);
 				labelText.style.fill = color;
@@ -1209,16 +1382,21 @@
 			section.focus({ preventScroll: true });
 		});
 
-		// Final slide "scroll to continue" button advances directly to Chapter 2 intro.
+		// Final slide "scroll to continue" button returns cleanly to Explore Emissions
+		// (matching Row 11's downward-scroll exit behavior).
 		continueButton?.addEventListener("click", () => {
 			if (mobileSections.isLocked() || sectionIndex === -1) {
 				return;
 			}
-			const nextIndex = mobileSections.sections.findIndex(
-				({ el }, idx) => idx > sectionIndex && el.offsetHeight > 0
-			);
-			if (nextIndex !== -1) {
-				mobileSections.scrollToSection(nextIndex, { smooth: true });
+			let prevIndex = -1;
+			for (let idx = sectionIndex - 1; idx >= 0; idx--) {
+				if (mobileSections.sections[idx].el.offsetHeight > 0) {
+					prevIndex = idx;
+					break;
+				}
+			}
+			if (prevIndex !== -1) {
+				mobileSections.scrollToSection(prevIndex, { smooth: true });
 			}
 		});
 

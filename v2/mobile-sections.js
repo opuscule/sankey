@@ -235,6 +235,15 @@
 			const { el } = sections[i];
 			const top = pageTop(el);
 			const bottom = top + el.offsetHeight;
+			// Optional side-journey return: scrolling past the final slide sends
+			// the user back to the preceding section (e.g. Explore Emissions).
+			if (goingDown && el.hasAttribute("data-m-return-on-exit")) {
+				for (let j = i - 1; j >= 0; j--) {
+					if (isVisible(sections[j].el)) {
+						return pageTop(sections[j].el);
+					}
+				}
+			}
 			if (goingDown) {
 				let next = null;
 				for (let j = i + 1; j < sections.length; j++) {

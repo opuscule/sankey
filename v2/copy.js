@@ -177,9 +177,9 @@ window.SITE_COPY = {
 	"mobile.explore.close": 'Close',
 	"mobile.explore.logoAlt": '{company} logo',
 
-	// --- AI Growth optional side-journey (Explore Emissions desktop CTA -> Chapter 2)
-	"aiGrowth.cta.title": 'What could AI growth mean for emissions?',
-	"aiGrowth.cta.body": 'See how data center electricity demand and power sources could shape emissions by 2040.',
+	// --- AI Growth optional side-journey (Explore Emissions desktop CTA -> return to Explore Emissions)
+	"aiGrowth.cta.title": 'What could AI growth mean for global emissions?',
+	"aiGrowth.cta.body": 'Explore different trajectories for data center energy demand',
 	"aiGrowth.cta.action": 'Explore the animation',
 	"aiGrowth.eyebrow": 'AI Growth',
 	"aiGrowth.chartTitle": 'Powering\nComputing\ninfrastructure',
@@ -190,19 +190,14 @@ window.SITE_COPY = {
 	"aiGrowth.bar.geothermal": 'geothermal\npower',
 	"aiGrowth.bar.solarOrbit": 'solar in\norbit',
 	"aiGrowth.scrollContinue": 'scroll to continue',
-	"aiGrowth.slide1": 'This is the global emissions picture in 2025.',
+	"aiGrowth.slide1.hint": 'Scroll to explore',
 	"aiGrowth.slide2": 'This is the global emissions picture in 2025.',
-	"aiGrowth.slide3": 'In our 2040 model, <strong>data centers use about 1,020 terawatt-hours of electricity a year.</strong> That includes electricity used for AI and other computing.',
-	"aiGrowth.slide4": '<p>What happens if demand grows much faster?</p><p>Let&rsquo;s hold that higher demand constant and compare three ways to power it.</p>',
-	"aiGrowth.slide5": 'In this scenario, <strong>data centers use 3,500 terawatt-hours of electricity</strong> in 2040.',
-	"aiGrowth.slide6.heading": 'Higher demand powered by natural gas',
-	"aiGrowth.slide6": 'If on-site natural gas turbines supplied all that power, annual emissions could reach about <strong>2.4 Gt</strong>, roughly 4% of global emissions.',
-	"aiGrowth.slide6.footnote": 'For this illustrative scenario, we assume data centers use 3,500 terawatt-hours of electricity in 2040, informed by the IEA&rsquo;s high-demand analysis. Actual electricity use could vary widely.',
-	"aiGrowth.slide7.heading": 'Same demand, new power sources',
-	"aiGrowth.slide7a": 'In this comparison, new <strong>solar with battery storage</strong> brings estimated annual emissions down to about <strong>0.5 Gt</strong>.',
-	"aiGrowth.slide7b": '<p>New <strong>geothermal power</strong> brings them to about <strong>0.1 Gt</strong>.</p><p>These estimates assume new generation is added to meet the higher data center energy demand.</p>',
-	"aiGrowth.slide8.heading": 'Solar-powered data centers in orbit',
-	"aiGrowth.slide8a": '<p>Finally, what if computing moved into orbit?</p><p>In some orbits, solar panels receive more sustained sunlight and need less battery storage.</p>',
-	"aiGrowth.slide8b": '<p>Launches would still generate emissions and their full climate effects are difficult to estimate.</p><p>Whether orbital data centers would have lower emissions than data centers powered by low-emissions sources on Earth remains an open question.</p>',
-	"aiGrowth.slide9": 'You&rsquo;re back at the 2025 baseline now. In the next chapters, explore TIF and TIGF portfolio companies and the potential impacts of their technology categories.'
+	"aiGrowth.slide3": '<p>Now let&rsquo;s fast forward to 2040 and a world in which energy demand from data centers grows much faster.</p><p>In this scenario, <strong>data centers use 3,500 terawatt-hours of electricity</strong> annually.</p>',
+	"aiGrowth.slide4": 'If on-site natural gas turbines supplied all that power, annual emissions could reach approximately <strong>1.7 Gt</strong>, or 3% of global emissions.',
+	"aiGrowth.slide4.footnote": 'For this illustrative scenario, we assume data centers use 3,500 terawatt-hours of electricity in 2040, informed by the IEA&rsquo;s high-demand analysis. Actual electricity use could vary widely.',
+	"aiGrowth.slide5": '<p>Now let&rsquo;s change the power source.</p><p>In this comparison, new <strong>solar with battery storage</strong> brings estimated annual emissions down to about <strong>0.3 Gt</strong>.</p>',
+	"aiGrowth.slide6": 'New <strong>geothermal power</strong> brings them to about <strong>0.1 Gt</strong>.',
+	"aiGrowth.slide7": '<p>Finally, what if computing moved into orbit?</p><p>Launches would still generate emissions, but in some orbits solar panels receive more sustained sunlight and need less battery storage.</p>',
+	"aiGrowth.slide8": 'Whether orbital data centers would have lower emissions than data centers powered by low-emissions sources on Earth remains an open question.',
+	"aiGrowth.slide9": 'You&rsquo;re back to 2025. In the next chapters, explore TIF and TIGF portfolio companies and the potential impacts of their technology categories.'
 };

@@ -271,12 +271,13 @@
 				<!-- Optional AI Growth side-journey: revealed only when the user clicks
 					 the Explore Emissions CTA. While hidden, MobileSections and the top
 					 progress bar skip it completely. When active, the top progress bar
-					 freezes at Explore Emissions until handing off to Chapter 2 intro. -->
+					 freezes at Explore Emissions until returning to Explore Emissions. -->
 				<div
 					id="ai-growth-journey"
 					class="split-section m-section m-ai-growth"
 					data-chapter="explore-emissions"
 					data-m-side-journey
+					data-m-return-on-exit
 					data-progress-freeze
 					tabindex="-1"
 					hidden
@@ -300,11 +301,11 @@
 								<div class="split-slide-content">
 									<div class="m-ai-copy">
 										<p class="m-ai-copy__eyebrow" data-copy="aiGrowth.eyebrow"></p>
-										<p class="m-text" data-copy="aiGrowth.slide1"></p>
+										<p class="m-ai-copy__hint" data-copy="aiGrowth.slide1.hint"></p>
 									</div>
 								</div>
 							</div>
-							<div class="swiper-slide" data-top-state="baseline-2025" data-m-progress="0.14" data-m-duration="1.15">
+							<div class="swiper-slide" data-top-state="baseline-2025" data-m-progress="0.16" data-m-duration="1.35">
 								<div class="split-slide-spacer"></div>
 								<div class="split-slide-content">
 									<div class="m-ai-copy m-ai-copy--with-ticker">
@@ -313,83 +314,60 @@
 									</div>
 								</div>
 							</div>
-							<div class="swiper-slide" data-top-state="model-2040" data-m-progress="0.28" data-m-duration="1.35">
+							<div class="swiper-slide" data-top-state="high-demand" data-m-progress="0.32" data-m-duration="1.25">
 								<div class="split-slide-spacer"></div>
 								<div class="split-slide-content">
 									<div class="m-ai-copy m-ai-copy--with-ticker">
 										<p class="m-ai-copy__eyebrow" data-copy="aiGrowth.eyebrow"></p>
-										<p class="m-text" data-copy="aiGrowth.slide3"></p>
+										<div class="m-text m-ai-copy__body" data-copy="aiGrowth.slide3"></div>
 									</div>
 								</div>
 							</div>
-							<div class="swiper-slide" data-top-state="compare-intro" data-m-progress="0.33" data-m-duration="0.45">
-								<div class="split-slide-spacer"></div>
-								<div class="split-slide-content">
-									<div class="m-ai-copy m-ai-copy--with-ticker">
-										<p class="m-ai-copy__eyebrow" data-copy="aiGrowth.eyebrow"></p>
-										<div class="m-text m-ai-copy__body" data-copy="aiGrowth.slide4"></div>
-									</div>
-								</div>
-							</div>
-							<div class="swiper-slide" data-top-state="high-demand" data-m-progress="0.46" data-m-duration="1.0">
-								<div class="split-slide-spacer"></div>
-								<div class="split-slide-content">
-									<div class="m-ai-copy">
-										<p class="m-ai-copy__eyebrow" data-copy="aiGrowth.eyebrow"></p>
-										<p class="m-text" data-copy="aiGrowth.slide5"></p>
-									</div>
-								</div>
-							</div>
-							<div class="swiper-slide" data-top-state="natural-gas" data-m-progress="0.58" data-m-duration="0.95">
+							<div class="swiper-slide" data-top-state="natural-gas" data-m-progress="0.45" data-m-duration="0.95">
 								<div class="split-slide-spacer"></div>
 								<div class="split-slide-content">
 									<div class="m-ai-copy m-ai-copy--has-footnote">
 										<div class="m-ai-copy__group">
 											<p class="m-ai-copy__eyebrow" data-copy="aiGrowth.eyebrow"></p>
-											<h3 class="m-ai-copy__heading" data-copy="aiGrowth.slide6.heading"></h3>
-											<p class="m-text" data-copy="aiGrowth.slide6"></p>
+											<p class="m-text" data-copy="aiGrowth.slide4"></p>
 										</div>
-										<p class="m-ai-copy__footnote" data-copy="aiGrowth.slide6.footnote"></p>
+										<p class="m-ai-copy__footnote" data-copy="aiGrowth.slide4.footnote"></p>
 									</div>
 								</div>
 							</div>
-							<div class="swiper-slide" data-top-state="solar-battery" data-m-progress="0.68" data-m-duration="0.85">
+							<div class="swiper-slide" data-top-state="solar-battery" data-m-progress="0.56" data-m-duration="0.85">
 								<div class="split-slide-spacer"></div>
 								<div class="split-slide-content">
 									<div class="m-ai-copy">
 										<p class="m-ai-copy__eyebrow" data-copy="aiGrowth.eyebrow"></p>
-										<h3 class="m-ai-copy__heading" data-copy="aiGrowth.slide7.heading"></h3>
-										<p class="m-text" data-copy="aiGrowth.slide7a"></p>
+										<div class="m-text m-ai-copy__body" data-copy="aiGrowth.slide5"></div>
 									</div>
 								</div>
 							</div>
-							<div class="swiper-slide" data-top-state="geothermal" data-m-progress="0.76" data-m-duration="0.85">
+							<div class="swiper-slide" data-top-state="geothermal" data-m-progress="0.66" data-m-duration="0.8">
 								<div class="split-slide-spacer"></div>
 								<div class="split-slide-content">
 									<div class="m-ai-copy">
 										<p class="m-ai-copy__eyebrow" data-copy="aiGrowth.eyebrow"></p>
-										<h3 class="m-ai-copy__heading" data-copy="aiGrowth.slide7.heading"></h3>
-										<div class="m-text m-ai-copy__body" data-copy="aiGrowth.slide7b"></div>
+										<p class="m-text" data-copy="aiGrowth.slide6"></p>
 									</div>
 								</div>
 							</div>
-							<div class="swiper-slide" data-top-state="orbit-intro" data-m-progress="0.85" data-m-duration="0.9">
+							<div class="swiper-slide" data-top-state="orbit-intro" data-m-progress="0.77" data-m-duration="0.85">
 								<div class="split-slide-spacer"></div>
 								<div class="split-slide-content">
 									<div class="m-ai-copy">
 										<p class="m-ai-copy__eyebrow" data-copy="aiGrowth.eyebrow"></p>
-										<h3 class="m-ai-copy__heading" data-copy="aiGrowth.slide8.heading"></h3>
-										<div class="m-text m-ai-copy__body" data-copy="aiGrowth.slide8a"></div>
+										<div class="m-text m-ai-copy__body" data-copy="aiGrowth.slide7"></div>
 									</div>
 								</div>
 							</div>
-							<div class="swiper-slide" data-top-state="orbit-caveat" data-m-progress="0.88" data-m-duration="0.4">
+							<div class="swiper-slide" data-top-state="orbit-uncertainty" data-m-progress="0.87" data-m-duration="0.75">
 								<div class="split-slide-spacer"></div>
 								<div class="split-slide-content">
 									<div class="m-ai-copy">
 										<p class="m-ai-copy__eyebrow" data-copy="aiGrowth.eyebrow"></p>
-										<h3 class="m-ai-copy__heading" data-copy="aiGrowth.slide8.heading"></h3>
-										<div class="m-text m-ai-copy__body" data-copy="aiGrowth.slide8b"></div>
+										<p class="m-text" data-copy="aiGrowth.slide8"></p>
 									</div>
 								</div>
 							</div>
